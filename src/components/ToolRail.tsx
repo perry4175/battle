@@ -40,10 +40,10 @@ const TOOLS: Array<{
   { id: 'arrow', label: 'Draw Arrow', shortcut: 'A', icon: MoveUpRight },
   { id: 'flag', label: 'Place Flag', shortcut: 'F', icon: Flag },
   { id: 'portrait', label: 'Place Portrait', shortcut: 'P', icon: UserSquare2 },
-  { id: 'label', label: 'Add Label', shortcut: 'T', icon: Type },
+  { id: 'label', label: 'Add Label', shortcut: 'L', icon: Type },
   { id: 'effect', label: 'Battle Effects', shortcut: 'E', icon: Flame },
   { id: 'order', label: 'March Order', shortcut: 'M', icon: Navigation },
-  { id: 'pan', label: 'Pan Map', shortcut: 'Space', icon: Hand },
+  { id: 'pan', label: 'Pan Map', shortcut: 'Drag', icon: Hand },
 ];
 
 export function ToolRail({

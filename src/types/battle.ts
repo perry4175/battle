@@ -1,5 +1,6 @@
-export const WORLD_WIDTH = 2400;
-export const WORLD_HEIGHT = 1500;
+export const WORLD_WIDTH = 4000;
+export const WORLD_HEIGHT = 2500;
+export const WORLD_SCALE = WORLD_WIDTH / 2400;
 
 export type FactionId =
   | 'france'
@@ -18,31 +19,27 @@ export interface FactionConfig {
   name: string;
   shortName: string;
   coalition: CoalitionId;
-  /** Primary glossy top-half color (Epic History TV unit block) */
   colorLight: string;
-  /** Primary glossy bottom-half color */
   colorDark: string;
-  /** Bright rim/highlight along top edge */
   colorHighlight: string;
-  /** Dark outline around the block */
   colorBorder: string;
-  /** Arrow fill tint */
   arrowColor: string;
-  /** Accent trim for guard/HQ */
   trimColor: string;
-  /** Swatch hex for UI */
   swatch: string;
 }
 
 export type UnitType =
   | 'infantry'
   | 'guard'
+  | 'light_cavalry'
   | 'cavalry'
+  | 'heavy_cavalry'
+  | 'lancers'
   | 'artillery'
   | 'skirmisher'
   | 'hq';
 
-export type Formation = 'line' | 'column' | 'square';
+export type Formation = 'line' | 'column' | 'square' | 'extended';
 
 export type UnitScale = 'battalion' | 'brigade' | 'division' | 'corps';
 
@@ -57,34 +54,39 @@ export interface BattleUnit {
   id: string;
   name: string;
   corps: string;
+  division: string;
   faction: FactionId;
   type: UnitType;
   formation: Formation;
   scale: UnitScale;
-  /** World coordinates */
   x: number;
   y: number;
-  /** Facing angle in radians (0 = east, -PI/2 = north, PI/2 = south) */
   angle: number;
-  /** Current men (or guns for artillery) */
   strength: number;
   maxStrength: number;
-  /** 0..100 */
   morale: number;
+  cohesion?: number;
   status: UnitStatus;
-  /** Number of rendered miniature cannons for artillery */
   guns?: number;
-  /** Continuously fire volleys/salvos in Map or Chronicle mode */
   firing?: boolean;
-  /** Optional visibility (e.g. Prussians arriving later) */
   visible?: boolean;
-  /** Optional march order destination for Simulate mode */
   targetX?: number | null;
   targetY?: number | null;
-  /** Internal cooldown used during simulation / firing (seconds) */
+  targetUnitId?: string | null;
+  charging?: boolean;
+  chargeCooldown?: number;
+  chargeCycleTarget?: { x: number; y: number } | null;
+  chargeReturnUnitId?: string | null;
+  pendingTurnToTarget?: boolean;
+  queuedSingleFire?: boolean;
+  arriveTimeMinutes?: number;
+  waypoints?: Array<{ x: number; y: number }>;
+  queuedAngle?: number | null;
   fireCooldown?: number;
-  /** Brief muzzle highlight timer (0..1) */
   flashTimer?: number;
+  fadeOpacity?: number;
+  lineRatio?: number;
+  marchTrail?: Array<{ x: number; y: number }>;
 }
 
 export type ArrowStyle = 'advance' | 'charge' | 'retreat' | 'bombardment';
@@ -95,7 +97,6 @@ export interface BattleArrow {
   style: ArrowStyle;
   x1: number;
   y1: number;
-  /** Quadratic Bezier control point */
   cx: number;
   cy: number;
   x2: number;
@@ -103,8 +104,8 @@ export interface BattleArrow {
   width: number;
   label?: string;
   opacity?: number;
-  /** Draw progress 0..1 (animated in Chronicle mode) */
   progress?: number;
+  luminous?: boolean;
 }
 
 export interface BattleFlag {
@@ -115,9 +116,16 @@ export interface BattleFlag {
   scale: number;
   label?: string;
   style: 'standard' | 'pennant';
+  raiseProgress?: number;
 }
 
 export type PortraitFrameStyle = 'epic' | 'plaque' | 'medallion' | 'banner';
+
+export interface PortraitVariant {
+  id: string;
+  label: string;
+  imageUrl: string;
+}
 
 export interface PortraitPreset {
   id: string;
@@ -125,6 +133,7 @@ export interface PortraitPreset {
   title: string;
   faction: FactionId;
   imageUrl?: string;
+  variants?: PortraitVariant[];
   initials: string;
   monogramBg: string;
 }
@@ -140,10 +149,13 @@ export interface BattlePortrait {
   y: number;
   scale: number;
   frameStyle: PortraitFrameStyle;
-  /** Optional leader line target in world coordinates */
   anchorX?: number | null;
   anchorY?: number | null;
+  attachedUnitId?: string | null;
+  offsetX?: number;
+  offsetY?: number;
   visible?: boolean;
+  fadeOpacity?: number;
 }
 
 export type LabelSize = 'sm' | 'md' | 'lg';
@@ -164,7 +176,7 @@ export interface BurnSite {
   id: string;
   x: number;
   y: number;
-  intensity: number; // 0.5..2
+  intensity: number;
 }
 
 export type DecalKind = 'blood' | 'crater' | 'scorch';
@@ -177,6 +189,17 @@ export interface GroundDecal {
   radius: number;
   seed: number;
   alpha: number;
+  angle?: number;
+}
+
+export interface UrbanZone {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  cover: number;
 }
 
 export interface UnitKeyframeOverride {
@@ -185,9 +208,34 @@ export interface UnitKeyframeOverride {
   angle?: number;
   formation?: Formation;
   strength?: number;
+  morale?: number;
+  cohesion?: number;
   status?: UnitStatus;
   firing?: boolean;
+  charging?: boolean;
+  targetUnitId?: string | null;
   visible?: boolean;
+  fadeOpacity?: number;
+  waypoints?: Array<{ x: number; y: number }>;
+}
+
+export interface KeyframeBurst {
+  kind: 'cannon' | 'volley' | 'charge' | 'blood' | 'canister' | 'bayonet';
+  x1: number;
+  y1: number;
+  x2?: number;
+  y2?: number;
+  atT?: number;
+}
+
+export interface KeyframeDecal {
+  kind: DecalKind;
+  x: number;
+  y: number;
+  radius: number;
+  alpha?: number;
+  angle?: number;
+  atT?: number;
 }
 
 export interface Keyframe {
@@ -195,23 +243,19 @@ export interface Keyframe {
   timeLabel: string;
   title: string;
   caption: string;
-  duration: number; // seconds to hold/transition from previous
+  duration: number;
   units: Record<string, UnitKeyframeOverride>;
   arrows: BattleArrow[];
   burnSites: BurnSite[];
   portraitVisibility?: Record<string, boolean>;
   flagFactions?: Record<string, FactionId>;
-  /** Burst effects played when entering this phase */
-  bursts?: Array<{
-    kind: 'cannon' | 'volley';
-    x1: number;
-    y1: number;
-    x2?: number;
-    y2?: number;
-  }>;
+  bursts?: KeyframeBurst[];
+  decals?: KeyframeDecal[];
+  camera?: { x: number; y: number; zoom: number };
 }
 
-export type MapPresetId = 'waterloo' | 'plains' | 'briefing';
+export type BattleScenarioId = 'waterloo' | 'quatre_bras' | 'ligny';
+export type MapPresetId = BattleScenarioId | 'plains' | 'briefing';
 
 export interface MapLayers {
   contours: boolean;
@@ -241,7 +285,9 @@ export interface BattleScene {
   keyframes: Keyframe[];
 }
 
-export type AppMode = 'map' | 'simulate' | 'chronicle' | 'oob';
+export type ScreenView = 'menu' | 'map-select' | 'game';
+
+export type AppMode = 'simulate' | 'chronicle' | 'oob';
 
 export type ToolId =
   | 'select'
@@ -265,10 +311,8 @@ export type EffectBrush =
   | 'eraser';
 
 export interface CameraState {
-  /** World point at center of viewport */
   x: number;
   y: number;
-  /** Zoom factor (1 = 1 world pixel per CSS pixel) */
   zoom: number;
 }
 
@@ -287,14 +331,38 @@ export interface PlacementConfig {
   guns: number;
   unitName: string;
   corps: string;
+  division: string;
   arrowStyle: ArrowStyle;
   arrowWidth: number;
   flagStyle: 'standard' | 'pennant';
   portraitPresetId: string;
+  portraitImageUrl?: string;
   portraitFrame: PortraitFrameStyle;
   labelText: string;
   labelSize: LabelSize;
   labelTone: LabelTone;
   effectBrush: EffectBrush;
   brushSize: number;
+}
+
+export interface AppSettings {
+  muted: boolean;
+  volume: number;
+  defaultSpeed: number;
+  showContours: boolean;
+  showLabels: boolean;
+  showRain: boolean;
+  showSmoke: boolean;
+  showVignette: boolean;
+  shootingDamage: boolean;
+}
+
+export type RecordingQuality = 'standard' | 'high' | 'ultra';
+export type RecordingResolution = 'native' | '720p' | '1080p';
+
+export interface RecordingSettings {
+  quality: RecordingQuality;
+  resolution: RecordingResolution;
+  fps: 30 | 60;
+  showClock: boolean;
 }

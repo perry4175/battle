@@ -1,5 +1,6 @@
-import { Copy, Crosshair, Flag, Trash2, UserSquare2, X } from 'lucide-react';
-import { FACTION_LIST } from '../data/factions';
+import { Copy, Crosshair, Flag, Trash2, Unlink, UserSquare2, X } from 'lucide-react';
+import { useState } from 'react';
+import { FACTION_LIST, PORTRAIT_PRESETS } from '../data/factions';
 import type {
   ArrowStyle,
   BattleArrow,
@@ -30,7 +31,11 @@ interface InspectorDrawerProps {
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
   onStartMarchOrder: () => void;
-  onAttachPortraitAbove: (unit: BattleUnit) => void;
+  onAttachPortraitAbove: (unit: BattleUnit, presetId: string) => void;
+  onAttachExistingPortrait: (portraitId: string, unit: BattleUnit) => void;
+  onStartPickBrigadeForPortrait: (portraitId: string) => void;
+  pickingBrigadeForPortraitId: string | null;
+  onFormBigSquares?: (ids: string[]) => void;
 }
 
 export function InspectorDrawer({
@@ -47,7 +52,15 @@ export function InspectorDrawer({
   onDeleteSelected,
   onStartMarchOrder,
   onAttachPortraitAbove,
+  onAttachExistingPortrait,
+  onStartPickBrigadeForPortrait,
+  pickingBrigadeForPortraitId,
+  onFormBigSquares,
 }: InspectorDrawerProps) {
+  const [chosenPortraitId, setChosenPortraitId] = useState<string>(PORTRAIT_PRESETS[0].id);
+  const [selectedUnattachedId, setSelectedUnattachedId] = useState<string>('');
+  const [selectedTargetUnitId, setSelectedTargetUnitId] = useState<string>('');
+
   if (!selection || selection.ids.length === 0) return null;
 
   const isMulti = selection.ids.length > 1;
@@ -78,7 +91,7 @@ export function InspectorDrawer({
   const heading = isMulti
     ? `${selection.ids.length} Units Selected`
     : unit
-      ? 'Unit Details'
+      ? 'Unit / Battalion Details'
       : arrow
         ? 'Arrow Details'
         : flag
@@ -86,6 +99,25 @@ export function InspectorDrawer({
           : portrait
             ? 'Portrait Details'
             : 'Label Details';
+
+  const attachedPortrait = unit
+    ? scene.portraits.find((p) => p.attachedUnitId === unit.id)
+    : undefined;
+  const unattachedPortraits = scene.portraits.filter((p) => !p.attachedUnitId);
+  const activeUnattachedId =
+    unattachedPortraits.some((p) => p.id === selectedUnattachedId)
+      ? selectedUnattachedId
+      : (unattachedPortraits[0]?.id ?? '');
+  const attachableUnits = scene.units.filter((u) => u.visible !== false && u.strength > 0);
+  const activeTargetUnitId =
+    attachableUnits.some((u) => u.id === selectedTargetUnitId)
+      ? selectedTargetUnitId
+      : (attachableUnits[0]?.id ?? '');
+  const targetEnemy = unit?.targetUnitId
+    ? scene.units.find((u) => u.id === unit.targetUnitId)
+    : undefined;
+  const chosenPreset =
+    PORTRAIT_PRESETS.find((p) => p.id === chosenPortraitId) ?? PORTRAIT_PRESETS[0];
 
   return (
     <aside
@@ -110,23 +142,48 @@ export function InspectorDrawer({
         {isMulti && selection.kind === 'unit' && (
           <div className="space-y-3">
             <p className="text-[#a8a08e] leading-relaxed">
-              Drag any selected unit to move the group together, or apply actions below.
+              Right-click ground to march, hold right-click &amp; drag to orient facing, right-click an enemy to fire, or double right-click an enemy to charge.
             </p>
             <div className="space-y-1.5">
               <div className="text-[#a8a08e]">Formation</div>
               <div className="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded">
-                {(['line', 'column', 'square'] as Formation[]).map((fm) => (
-                  <button
-                    key={fm}
-                    type="button"
-                    onClick={() =>
-                      selection.ids.forEach((id) => onUpdateUnit(id, { formation: fm }))
-                    }
-                    className="py-1.5 rounded capitalize text-[#d7d0c0] hover:bg-white/[0.08] cursor-pointer"
-                  >
-                    {fm}
-                  </button>
-                ))}
+                {(
+                  [
+                    ['line', 'Line'],
+                    ['column', 'Column'],
+                    ['square', 'Square'],
+                  ] as Array<[Formation, string]>
+                ).map(([fm, label]) => {
+                  const infCount =
+                    fm === 'square'
+                      ? selection.ids.filter((id) => {
+                          const u = scene.units.find((item) => item.id === id);
+                          return u && (u.type === 'infantry' || u.type === 'guard');
+                        }).length
+                      : 0;
+                  const canBigSquare = fm === 'square' && infCount >= 4 && Boolean(onFormBigSquares);
+                  return (
+                    <button
+                      key={fm}
+                      type="button"
+                      title={
+                        canBigSquare
+                          ? 'Move groups of 4 battalions to form big hollow squares'
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (canBigSquare && onFormBigSquares) {
+                          onFormBigSquares(selection.ids);
+                        } else {
+                          selection.ids.forEach((id) => onUpdateUnit(id, { formation: fm }));
+                        }
+                      }}
+                      className="py-1.5 rounded text-[#d7d0c0] hover:bg-white/[0.08] cursor-pointer"
+                    >
+                      {canBigSquare ? 'Big Square' : label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <button
@@ -148,7 +205,19 @@ export function InspectorDrawer({
               type="button"
               onClick={() =>
                 selection.ids.forEach((id) =>
-                  onUpdateUnit(id, { status: 'routing', firing: false })
+                  onUpdateUnit(id, { status: 'steady', morale: 92, cohesion: 94 })
+                )
+              }
+              className="w-full py-2 px-3 rounded bg-[#c8a65e]/20 hover:bg-[#c8a65e]/32 text-[#dfc07b] ring-1 ring-inset ring-[#c8a65e]/45 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              Rally Units
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                selection.ids.forEach((id) =>
+                  onUpdateUnit(id, { status: 'routing', morale: 15, cohesion: 15, firing: false })
                 )
               }
               className="w-full py-2 px-3 rounded bg-[#8c1d22]/45 hover:bg-[#a62329]/65 text-[#f6d9da] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
@@ -162,11 +231,22 @@ export function InspectorDrawer({
         {!isMulti && unit && (
           <>
             <label className="block text-[#a8a08e]">
-              Name
+              Unit Name
               <input
                 type="text"
                 value={unit.name}
                 onChange={(e) => onUpdateUnit(unit.id, { name: e.target.value })}
+                className="mt-1 w-full px-2.5 py-1.5 rounded bg-black/35 border border-white/[0.1] text-[#f1ece1]"
+              />
+            </label>
+
+            <label className="block text-[#a8a08e]">
+              Division
+              <input
+                type="text"
+                value={unit.division ?? ''}
+                onChange={(e) => onUpdateUnit(unit.id, { division: e.target.value })}
+                placeholder="e.g. 6th Division (Jérôme)"
                 className="mt-1 w-full px-2.5 py-1.5 rounded bg-black/35 border border-white/[0.1] text-[#f1ece1]"
               />
             </label>
@@ -210,7 +290,10 @@ export function InspectorDrawer({
                 >
                   <option value="infantry">Infantry</option>
                   <option value="guard">Guard</option>
-                  <option value="cavalry">Cavalry</option>
+                  <option value="light_cavalry">Light Cavalry</option>
+                  <option value="cavalry">Medium Cavalry</option>
+                  <option value="heavy_cavalry">Heavy Cavalry</option>
+                  <option value="lancers">Lancers</option>
                   <option value="artillery">Artillery</option>
                   <option value="skirmisher">Skirmisher</option>
                   <option value="hq">Headquarters</option>
@@ -222,18 +305,24 @@ export function InspectorDrawer({
               <div className="space-y-1.5">
                 <div className="text-[#a8a08e]">Formation</div>
                 <div className="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded">
-                  {(['line', 'column', 'square'] as Formation[]).map((fm) => (
+                  {(
+                    [
+                      ['line', 'Line'],
+                      ['column', 'Column'],
+                      ['square', 'Square'],
+                    ] as Array<[Formation, string]>
+                  ).map(([fm, label]) => (
                     <button
                       key={fm}
                       type="button"
                       onClick={() => onUpdateUnit(unit.id, { formation: fm })}
-                      className={`py-1.5 rounded capitalize cursor-pointer transition-colors ${
+                      className={`py-1.5 rounded cursor-pointer transition-colors ${
                         unit.formation === fm
                           ? 'bg-[#c8a65e]/22 text-[#f5f0e4] font-semibold'
                           : 'text-[#a39b8a] hover:text-[#f1ece1]'
                       }`}
                     >
-                      {fm}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -286,10 +375,48 @@ export function InspectorDrawer({
                 type="range"
                 min={0}
                 max={Math.max(100, unit.maxStrength)}
-                step={50}
+                step={25}
                 value={unit.strength}
                 onChange={(e) =>
                   onUpdateUnit(unit.id, { strength: Number(e.target.value) })
+                }
+                className="atlas-slider"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between">
+                <span className="text-[#a8a08e]">Morale</span>
+                <span className="font-[var(--font-mono)] tabular-nums text-[#e8e1d2]">
+                  {Math.round(unit.morale ?? 92)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(unit.morale ?? 92)}
+                onChange={(e) =>
+                  onUpdateUnit(unit.id, { morale: Number(e.target.value) })
+                }
+                className="atlas-slider"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between">
+                <span className="text-[#a8a08e]">Cohesion</span>
+                <span className="font-[var(--font-mono)] tabular-nums text-[#e8e1d2]">
+                  {Math.round(unit.cohesion ?? 94)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(unit.cohesion ?? 94)}
+                onChange={(e) =>
+                  onUpdateUnit(unit.id, { cohesion: Number(e.target.value) })
                 }
                 className="atlas-slider"
               />
@@ -337,6 +464,77 @@ export function InspectorDrawer({
               </div>
             )}
 
+            {/* Portrait Picker to attach directly above this unit and follow it */}
+            <div className="space-y-2 pt-2 border-t border-white/[0.07]">
+              <div className="text-[#a8a08e] font-semibold">Commander Portrait Above</div>
+              {unattachedPortraits.length > 0 && (
+                <div className="space-y-1.5 pb-2 border-b border-white/[0.06]">
+                  <div className="text-[11px] text-[#b8b09e]">Attach Existing Unattached Portrait</div>
+                  <select
+                    value={activeUnattachedId}
+                    onChange={(e) => setSelectedUnattachedId(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded bg-[#181b22] border border-white/[0.1] text-[#f1ece1]"
+                  >
+                    {unattachedPortraits.map((up) => (
+                      <option key={up.id} value={up.id}>
+                        {up.name} ({up.title})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeUnattachedId) onAttachExistingPortrait(activeUnattachedId, unit);
+                    }}
+                    className="w-full py-1.5 px-3 rounded bg-[#c8a65e]/20 text-[#dfc07b] hover:bg-[#c8a65e]/32 ring-1 ring-inset ring-[#c8a65e]/40 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <UserSquare2 className="w-3.5 h-3.5" />
+                    Attach Unattached Portrait
+                  </button>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                {chosenPreset.imageUrl && (
+                  <img
+                    src={chosenPreset.imageUrl}
+                    alt={chosenPreset.name}
+                    className="w-8 h-10 object-cover object-top rounded border border-white/15 shrink-0"
+                  />
+                )}
+                <select
+                  value={chosenPortraitId}
+                  onChange={(e) => setChosenPortraitId(e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1.5 rounded bg-[#181b22] border border-white/[0.1] text-[#f1ece1]"
+                >
+                  {PORTRAIT_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => onAttachPortraitAbove(unit, chosenPortraitId)}
+                className="w-full py-1.5 px-3 rounded bg-white/[0.06] text-[#ece6d8] hover:bg-white/[0.12] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <UserSquare2 className="w-3.5 h-3.5 text-[#c8a65e]" />
+                {attachedPortrait ? 'Replace Following Portrait' : 'Place New Portrait Above'}
+              </button>
+              {attachedPortrait && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdatePortrait(attachedPortrait.id, { attachedUnitId: null })
+                  }
+                  className="w-full py-1 text-[#a8a08e] hover:text-[#f1ece1] cursor-pointer flex items-center justify-center gap-1"
+                >
+                  <Unlink className="w-3 h-3" />
+                  Unlink ({attachedPortrait.name})
+                </button>
+              )}
+            </div>
+
             <div className="space-y-2 pt-2 border-t border-white/[0.07]">
               <button
                 type="button"
@@ -355,7 +553,7 @@ export function InspectorDrawer({
                     : 'bg-white/[0.05] text-[#d6cfc0] hover:bg-white/[0.1]'
                 }`}
               >
-                {unit.firing ? 'Stop Continuous Fire' : 'Continuous Fire'}
+                {unit.firing ? 'Continuous Fire: On (R)' : 'Continuous Fire: Off (R)'}
               </button>
               <button
                 type="button"
@@ -367,30 +565,58 @@ export function InspectorDrawer({
               <button
                 type="button"
                 onClick={() =>
-                  onUpdateUnit(
-                    unit.id,
-                    unit.status === 'routing'
-                      ? { status: 'steady' }
-                      : { status: 'routing', firing: false }
-                  )
+                  onUpdateUnit(unit.id, { status: 'steady', morale: 92, cohesion: 94 })
                 }
-                className={`w-full py-1.5 px-3 rounded transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                  unit.status === 'routing'
-                    ? 'bg-[#c8a65e]/20 text-[#dfc07b] ring-1 ring-inset ring-[#c8a65e]/55'
-                    : 'bg-[#8c1d22]/45 hover:bg-[#a62329]/65 text-[#f6d9da]'
-                }`}
+                className="w-full py-1.5 px-3 rounded bg-[#c8a65e]/20 hover:bg-[#c8a65e]/32 text-[#dfc07b] ring-1 ring-inset ring-[#c8a65e]/45 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Flag className="w-3.5 h-3.5" />
-                {unit.status === 'routing' ? 'Rally Unit' : 'Route Unit'}
+                Rally Unit
               </button>
               <button
                 type="button"
-                onClick={() => onAttachPortraitAbove(unit)}
-                className="w-full py-1.5 px-3 rounded bg-white/[0.05] text-[#d6cfc0] hover:bg-white/[0.1] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                onClick={() =>
+                  onUpdateUnit(unit.id, {
+                    status: 'routing',
+                    morale: 15,
+                    cohesion: 15,
+                    firing: false,
+                  })
+                }
+                className="w-full py-1.5 px-3 rounded bg-[#8c1d22]/45 hover:bg-[#a62329]/65 text-[#f6d9da] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
-                <UserSquare2 className="w-3.5 h-3.5" />
-                Add Portrait Above
+                <Flag className="w-3.5 h-3.5" />
+                Route Unit
               </button>
+              {targetEnemy && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateUnit(unit.id, {
+                        charging: !unit.charging,
+                        firing: unit.charging ? unit.firing : false,
+                        pendingTurnToTarget: true,
+                      })
+                    }
+                    className={`w-full py-1.5 px-3 rounded transition-colors cursor-pointer ${
+                      unit.charging
+                        ? 'bg-[#b5282f]/75 text-white ring-1 ring-inset ring-[#ff9e9e]/45 font-semibold'
+                        : 'bg-white/[0.06] text-[#e6dfd0] hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    {unit.charging ? 'Charging Enemy (Active)' : 'Charge Enemy Brigade'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateUnit(unit.id, { targetUnitId: null, charging: false })
+                    }
+                    className="w-full py-1 text-[#e89894] hover:text-[#ffd2cf] cursor-pointer"
+                  >
+                    Clear Attack Target ({targetEnemy.name})
+                  </button>
+                </>
+              )}
               {unit.targetX !== null && unit.targetX !== undefined && (
                 <button
                   type="button"
@@ -572,6 +798,65 @@ export function InspectorDrawer({
                 className="mt-1 w-full px-2.5 py-1.5 rounded bg-black/35 border border-white/[0.1] text-[#f1ece1]"
               />
             </label>
+            <label className="block text-[#a8a08e]">
+              Swap Portrait Image
+              <select
+                value={portrait.presetId}
+                onChange={(e) => {
+                  const p = PORTRAIT_PRESETS.find((item) => item.id === e.target.value);
+                  if (!p) return;
+                  onUpdatePortrait(portrait.id, {
+                    presetId: p.id,
+                    name: p.name,
+                    title: p.title,
+                    faction: p.faction,
+                    imageUrl: p.imageUrl,
+                  });
+                }}
+                className="mt-1 w-full px-2 py-1.5 rounded bg-[#181b22] border border-white/[0.1] text-[#f1ece1]"
+              >
+                {PORTRAIT_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(() => {
+              const curPreset = PORTRAIT_PRESETS.find((item) => item.id === portrait.presetId);
+              if (!curPreset?.variants || curPreset.variants.length <= 1) return null;
+              return (
+                <div className="space-y-1.5">
+                  <div className="text-[#a8a08e]">Portrait Variant</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {curPreset.variants.map((v) => {
+                      const active = portrait.imageUrl === v.imageUrl;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => onUpdatePortrait(portrait.id, { imageUrl: v.imageUrl })}
+                          className={`rounded overflow-hidden border text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#c8a65e] bg-[#c8a65e]/15'
+                              : 'border-white/[0.1] bg-black/30 hover:border-white/30'
+                          }`}
+                        >
+                          <img
+                            src={v.imageUrl}
+                            alt={v.label}
+                            className="w-full h-14 object-cover object-top"
+                          />
+                          <div className="px-1.5 py-1 text-[10px] leading-tight text-[#e8e1d2] truncate">
+                            {v.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="space-y-1.5">
               <div className="text-[#a8a08e]">Frame</div>
               <div className="grid grid-cols-2 gap-1 bg-black/30 p-1 rounded">
@@ -610,6 +895,60 @@ export function InspectorDrawer({
                 className="atlas-slider"
               />
             </div>
+            {portrait.attachedUnitId ? (
+              <button
+                type="button"
+                onClick={() => onUpdatePortrait(portrait.id, { attachedUnitId: null })}
+                className="w-full py-1.5 rounded bg-white/[0.05] text-[#ccc4b4] hover:bg-white/[0.1] cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Unlink className="w-3.5 h-3.5" />
+                Detach from Brigade
+              </button>
+            ) : (
+              <div className="space-y-2 pt-2 border-t border-white/[0.07]">
+                <div className="text-[#a8a08e] font-semibold">Attach to Brigade</div>
+                {attachableUnits.length > 0 && (
+                  <>
+                    <select
+                      value={activeTargetUnitId}
+                      onChange={(e) => setSelectedTargetUnitId(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded bg-[#181b22] border border-white/[0.1] text-[#f1ece1]"
+                    >
+                      {attachableUnits.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.division || u.corps})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetU = attachableUnits.find((u) => u.id === activeTargetUnitId);
+                        if (targetU) onAttachExistingPortrait(portrait.id, targetU);
+                      }}
+                      className="w-full py-1.5 px-3 rounded bg-[#c8a65e]/20 text-[#dfc07b] hover:bg-[#c8a65e]/32 ring-1 ring-inset ring-[#c8a65e]/40 cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <UserSquare2 className="w-3.5 h-3.5" />
+                      Attach to Selected Brigade
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onStartPickBrigadeForPortrait(portrait.id)}
+                  className={`w-full py-1.5 px-3 rounded transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                    pickingBrigadeForPortraitId === portrait.id
+                      ? 'bg-[#c8a65e] text-[#0c0d10] font-semibold'
+                      : 'bg-white/[0.06] text-[#ece6d8] hover:bg-white/[0.12]'
+                  }`}
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  {pickingBrigadeForPortraitId === portrait.id
+                    ? 'Click a Brigade on Map...'
+                    : 'Pick Brigade on Map'}
+                </button>
+              </div>
+            )}
             {portrait.anchorX !== null && portrait.anchorX !== undefined && (
               <button
                 type="button"

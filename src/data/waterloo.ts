@@ -1,654 +1,973 @@
-import type {
-  BattleArrow,
-  BattleFlag,
-  BattlePortrait,
-  BattleScene,
-  BattleUnit,
-  BurnSite,
-  Keyframe,
-  MapPresetId,
+import {
+  WORLD_SCALE,
+  type BattleArrow,
+  type BattleFlag,
+  type BattlePortrait,
+  type BattleScene,
+  type BattleUnit,
+  type BurnSite,
+  type MapPresetId,
 } from '../types/battle';
-import { PORTRAIT_PRESETS } from './factions';
+import {
+  make16BattalionDivision,
+  makeArrow,
+  makePresetPortrait,
+  makeUnit,
+} from './formationHelpers';
+import { buildWaterlooChronicle } from './waterlooChronicle';
 
+const S = WORLD_SCALE; // 4000 / 2400 = 1.66667
 const N = -Math.PI / 2;
-const S = Math.PI / 2;
+const SO = Math.PI / 2;
 const W = Math.PI;
-const NW = -Math.PI * 0.72;
-const NE = -Math.PI * 0.28;
-const SW = Math.PI * 0.72;
+const px = (v: number) => Math.round(v * S);
 
-function unit(
-  id: string,
-  name: string,
-  corps: string,
-  faction: BattleUnit['faction'],
-  type: BattleUnit['type'],
-  x: number,
-  y: number,
-  angle: number,
-  strength: number,
-  opts: Partial<BattleUnit> = {}
-): BattleUnit {
+export function createBlankScenario(preset: MapPresetId = 'plains'): BattleScene {
   return {
-    id,
-    name,
-    corps,
-    faction,
-    type,
-    formation: 'line',
-    scale: 'division',
-    x,
-    y,
-    angle,
-    strength,
-    maxStrength: strength,
-    morale: 92,
-    status: 'steady',
-    visible: true,
-    firing: false,
-    ...opts,
-  };
-}
-
-function arrow(
-  id: string,
-  faction: BattleArrow['faction'],
-  style: BattleArrow['style'],
-  x1: number,
-  y1: number,
-  cx: number,
-  cy: number,
-  x2: number,
-  y2: number,
-  width = 16,
-  label?: string
-): BattleArrow {
-  return { id, faction, style, x1, y1, cx, cy, x2, y2, width, label, opacity: 0.78, progress: 1 };
-}
-
-function presetPortrait(
-  id: string,
-  presetId: string,
-  x: number,
-  y: number,
-  opts: Partial<BattlePortrait> = {}
-): BattlePortrait {
-  const p = PORTRAIT_PRESETS.find((item) => item.id === presetId) ?? PORTRAIT_PRESETS[0];
-  return {
-    id,
-    presetId: p.id,
-    name: p.name,
-    title: p.title,
-    faction: p.faction,
-    imageUrl: p.imageUrl,
-    x,
-    y,
-    scale: 1,
-    frameStyle: 'epic',
-    visible: true,
-    ...opts,
+    mapPreset: preset,
+    title: preset === 'plains' ? 'Open Plains' : 'Tactical Briefing',
+    subtitle: 'Custom sandbox map',
+    units: [],
+    arrows: [],
+    flags: [],
+    portraits: [],
+    labels: [],
+    burnSites: [],
+    decals: [],
+    keyframes: [
+      {
+        id: 'kf-1',
+        timeLabel: '12:00',
+        title: 'Opening Phase',
+        caption: 'Arrange battalions, brigades, artillery, arrows, and portraits to build your own battle narrative.',
+        duration: 5,
+        units: {},
+        arrows: [],
+        burnSites: [],
+      },
+    ],
   };
 }
 
 export function createWaterlooScenario(): BattleScene {
   const units: BattleUnit[] = [
     // ==================== FRENCH EMPIRE (L'Armée du Nord) ====================
-    // II Corps — Reille (Left Wing, opposite Hougoumont)
-    unit('fr-bachelu', 'Bachelu', 'II Corps (Reille)', 'france', 'infantry', 1005, 955, N, 4100),
-    unit('fr-foy', 'Foy', 'II Corps (Reille)', 'france', 'infantry', 875, 960, N, 4800),
-    unit('fr-jerome', 'Jérôme', 'II Corps (Reille)', 'france', 'infantry', 725, 925, N, 7600, {
-      formation: 'column',
-      firing: true,
-    }),
-    unit('fr-pire', 'Piré', 'II Corps (Reille)', 'france', 'cavalry', 555, 955, N, 1900, { scale: 'brigade' }),
-    unit('fr-art-reille', 'II Corps Guns', 'II Corps (Reille)', 'france', 'artillery', 845, 898, N, 320, {
-      guns: 6,
-      scale: 'division',
-      firing: true,
-    }),
+    // II Corps — Reille (Left Wing, opposite Hougoumont) — 16 battalions per division (4×4 tight 2×2 brigade clusters)
+    ...make16BattalionDivision(
+      'fr-jerome',
+      'II Corps (Reille)',
+      '6th Division (Jérôme)',
+      'france',
+      'infantry',
+      px(720),
+      px(932),
+      N,
+      ['1st Bde · 1st Light', '2nd Bde · 3rd Line', '3rd Bde · 1st Line', '4th Bde · 2nd Line'],
+      7600,
+      { firing: true }
+    ),
+    ...make16BattalionDivision(
+      'fr-foy',
+      'II Corps (Reille)',
+      '9th Division (Foy)',
+      'france',
+      'infantry',
+      px(872),
+      px(962),
+      N,
+      ['1st Bde · 92nd Line', '2nd Bde · 93rd Line', '3rd Bde · 4th Light', '4th Bde · 100th Line'],
+      4800
+    ),
+    ...make16BattalionDivision(
+      'fr-bachelu',
+      'II Corps (Reille)',
+      '5th Division (Bachelu)',
+      'france',
+      'infantry',
+      px(1015),
+      px(955),
+      N,
+      ['1st Bde · 2nd Light', '2nd Bde · 61st Line', '3rd Bde · 72nd Line', '4th Bde · 108th Line'],
+      4100
+    ),
+    ...make16BattalionDivision(
+      'fr-pire',
+      'II Corps (Reille)',
+      '2nd Cavalry Div (Piré)',
+      'france',
+      'light_cavalry',
+      px(548),
+      px(958),
+      N,
+      ['1st Chasseurs', '6th Chasseurs', '5th Lancers', '6th Lancers'],
+      1900,
+      { brigadeTypes: ['light_cavalry', 'light_cavalry', 'lancers', 'lancers'] }
+    ),
+    makeUnit(
+      'fr-art-reille',
+      'II Corps Artillery',
+      'II Corps (Reille)',
+      'Corps Artillery (Pelletier)',
+      'france',
+      'artillery',
+      px(842),
+      px(896),
+      N,
+      320,
+      { guns: 8, scale: 'division', firing: true }
+    ),
+    makeUnit(
+      'fr-art-foy',
+      '9th Div Battery',
+      'II Corps (Reille)',
+      '9th Division (Foy)',
+      'france',
+      'artillery',
+      px(945),
+      px(906),
+      N,
+      210,
+      { guns: 6, scale: 'brigade' }
+    ),
+    makeUnit(
+      'fr-art-bachelu',
+      '5th Div Battery',
+      'II Corps (Reille)',
+      '5th Division (Bachelu)',
+      'france',
+      'artillery',
+      px(1098),
+      px(912),
+      N,
+      210,
+      { guns: 6, scale: 'brigade' }
+    ),
+    makeUnit(
+      'fr-art-jerome',
+      '6th Div Battery',
+      'II Corps (Reille)',
+      '6th Division (Jérôme)',
+      'france',
+      'artillery',
+      px(668),
+      px(918),
+      N + 0.08,
+      210,
+      { guns: 6, scale: 'brigade' }
+    ),
 
     // I Corps — d'Erlon (Right Wing, facing La Haye Sainte & Papelotte)
-    unit('fr-allix', 'Quiot', "I Corps (d'Erlon)", 'france', 'infantry', 1245, 995, N, 4100),
-    unit('fr-donzelot', 'Donzelot', "I Corps (d'Erlon)", 'france', 'infantry', 1365, 998, N, 5100),
-    unit('fr-marcognet', 'Marcognet', "I Corps (d'Erlon)", 'france', 'infantry', 1485, 1002, N, 4200),
-    unit('fr-durutte', 'Durutte', "I Corps (d'Erlon)", 'france', 'infantry', 1605, 1004, N, 3900),
-    unit('fr-jacquinot', 'Jacquinot', "I Corps (d'Erlon)", 'france', 'cavalry', 1735, 980, N, 1500, { scale: 'brigade' }),
+    ...make16BattalionDivision(
+      'fr-quiot',
+      "I Corps (d'Erlon)",
+      '1st Division (Quiot)',
+      'france',
+      'infantry',
+      px(1235),
+      px(995),
+      N,
+      ['1st Bde · 54th Line', '2nd Bde · 55th Line', '3rd Bde · 28th Line', '4th Bde · 105th Line'],
+      4100
+    ),
+    ...make16BattalionDivision(
+      'fr-donzelot',
+      "I Corps (d'Erlon)",
+      '2nd Division (Donzelot)',
+      'france',
+      'infantry',
+      px(1365),
+      px(998),
+      N,
+      ['1st Bde · 13th Light', '2nd Bde · 17th Line', '3rd Bde · 19th Line', '4th Bde · 51st Line'],
+      5100
+    ),
+    ...make16BattalionDivision(
+      'fr-marcognet',
+      "I Corps (d'Erlon)",
+      '3rd Division (Marcognet)',
+      'france',
+      'infantry',
+      px(1495),
+      px(1002),
+      N,
+      ['1st Bde · 21st Line', '2nd Bde · 46th Line', '3rd Bde · 25th Line', '4th Bde · 45th Line'],
+      4200
+    ),
+    ...make16BattalionDivision(
+      'fr-durutte',
+      "I Corps (d'Erlon)",
+      '4th Division (Durutte)',
+      'france',
+      'infantry',
+      px(1625),
+      px(1004),
+      N,
+      ['1st Bde · 8th Line', '2nd Bde · 29th Line', '3rd Bde · 85th Line', '4th Bde · 95th Line'],
+      3900
+    ),
+    ...make16BattalionDivision(
+      'fr-jacquinot',
+      "I Corps (d'Erlon)",
+      '1st Cavalry Div (Jacquinot)',
+      'france',
+      'light_cavalry',
+      px(1765),
+      px(982),
+      N,
+      ['7th Hussars', '3rd Chasseurs', '3rd Lancers', '4th Lancers'],
+      1550,
+      { brigadeTypes: ['light_cavalry', 'light_cavalry', 'lancers', 'lancers'] }
+    ),
+    makeUnit(
+      'fr-art-durutte',
+      '4th Div Horse Battery',
+      "I Corps (d'Erlon)",
+      '4th Division (Durutte)',
+      'france',
+      'artillery',
+      px(1692),
+      px(928),
+      N,
+      220,
+      { guns: 6, scale: 'brigade' }
+    ),
+    makeUnit(
+      'fr-art-derlon',
+      'I Corps Artillery',
+      "I Corps (d'Erlon)",
+      'Corps Artillery (Dessalles)',
+      'france',
+      'artillery',
+      px(1432),
+      px(936),
+      N,
+      300,
+      { guns: 8, scale: 'division' }
+    ),
 
     // The Grand Battery (80 guns along La Belle Alliance spur)
-    unit('fr-gb-1', 'Grand Battery W', 'Artillery Reserve', 'france', 'artillery', 1265, 912, N, 480, {
-      guns: 8,
+    makeUnit('fr-gb-1', 'Grand Battery W', 'Reserve Artillery', 'Grand Battery (I/II Corps)', 'france', 'artillery', px(1265), px(908), N, 480, {
+      guns: 10,
       scale: 'division',
     }),
-    unit('fr-gb-2', 'Grand Battery C', 'Artillery Reserve', 'france', 'artillery', 1395, 916, N, 540, {
-      guns: 8,
+    makeUnit('fr-gb-2', 'Grand Battery C', 'Reserve Artillery', 'Grand Battery (Guard/VI)', 'france', 'artillery', px(1395), px(912), N, 540, {
+      guns: 10,
       scale: 'division',
     }),
-    unit('fr-gb-3', 'Grand Battery E', 'Artillery Reserve', 'france', 'artillery', 1520, 922, N, 480, {
-      guns: 8,
+    makeUnit('fr-gb-3', 'Grand Battery E', 'Reserve Artillery', 'Grand Battery (Right Spur)', 'france', 'artillery', px(1525), px(918), N, 480, {
+      guns: 10,
       scale: 'division',
     }),
 
     // VI Corps — Lobau (Center Reserve)
-    unit('fr-simmer', 'Simmer', 'VI Corps (Lobau)', 'france', 'infantry', 1055, 1105, N, 3900),
-    unit('fr-jeannin', 'Jeannin', 'VI Corps (Lobau)', 'france', 'infantry', 960, 1110, N, 3100),
-    unit('fr-domon', 'Domon & Subervie', 'VI Corps (Lobau)', 'france', 'cavalry', 1285, 1100, N, 2300, { scale: 'brigade' }),
+    ...make16BattalionDivision(
+      'fr-simmer',
+      'VI Corps (Lobau)',
+      '19th Division (Simmer)',
+      'france',
+      'infantry',
+      px(1095),
+      px(1108),
+      N,
+      ['1st Bde · 5th Line', '2nd Bde · 11th Line', '3rd Bde · 27th Line', '4th Bde · 84th Line'],
+      3900
+    ),
+    ...make16BattalionDivision(
+      'fr-jeannin',
+      'VI Corps (Lobau)',
+      '20th Division (Jeannin)',
+      'france',
+      'infantry',
+      px(958),
+      px(1112),
+      N,
+      ['1st Bde · 5th Light', '2nd Bde · 10th Line', '3rd Bde · 47th Line', '4th Bde · 107th Line'],
+      3100
+    ),
+    ...make16BattalionDivision(
+      'fr-domon',
+      'VI Corps (Lobau)',
+      '3rd & 5th Cav Div (Domon)',
+      'france',
+      'light_cavalry',
+      px(1310),
+      px(1102),
+      N,
+      ['4th Chasseurs', '9th Chasseurs', '1st Lancers', '11th Chasseurs'],
+      2300,
+      { brigadeTypes: ['light_cavalry', 'light_cavalry', 'lancers', 'light_cavalry'] }
+    ),
+    makeUnit(
+      'fr-art-lobau',
+      'VI Corps Battery',
+      'VI Corps (Lobau)',
+      'Corps Artillery (Noury)',
+      'france',
+      'artillery',
+      px(1028),
+      px(1062),
+      N,
+      240,
+      { guns: 6, scale: 'brigade' }
+    ),
 
     // III & IV Reserve Cavalry Corps (Kellermann & Milhaud)
-    unit('fr-kellermann', 'Kellermann', 'III Cavalry Corps', 'france', 'cavalry', 840, 1075, N, 3400),
-    unit('fr-milhaud', 'Milhaud', 'IV Cavalry Corps', 'france', 'cavalry', 1465, 1100, N, 2900),
+    ...make16BattalionDivision(
+      'fr-kellermann',
+      'III Cavalry Corps (Kellermann)',
+      "11th & 12th Divs (L'Héritier)",
+      'france',
+      'heavy_cavalry',
+      px(828),
+      px(1078),
+      N,
+      ['2nd/7th Dragoons', '8th/11th Cuirassiers', '1st/2nd Carabiniers', '2nd/3rd Cuirassiers'],
+      3400,
+      { brigadeTypes: ['cavalry', 'heavy_cavalry', 'heavy_cavalry', 'heavy_cavalry'] }
+    ),
+    ...make16BattalionDivision(
+      'fr-milhaud',
+      'IV Cavalry Corps (Milhaud)',
+      '13th & 14th Divs (Wathier/Delort)',
+      'france',
+      'heavy_cavalry',
+      px(1485),
+      px(1102),
+      N,
+      ['1st/4th Cuirassiers', '7th/12th Cuirassiers', '5th/10th Cuirassiers', '6th/9th Cuirassiers'],
+      2900
+    ),
+    makeUnit(
+      'fr-art-kellermann',
+      'III Cav Horse Battery',
+      'III Cavalry Corps (Kellermann)',
+      'Corps Horse Artillery',
+      'france',
+      'artillery',
+      px(912),
+      px(1082),
+      N,
+      190,
+      { guns: 6, scale: 'brigade' }
+    ),
+    makeUnit(
+      'fr-art-milhaud',
+      'IV Cav Horse Battery',
+      'IV Cavalry Corps (Milhaud)',
+      'Corps Horse Artillery',
+      'france',
+      'artillery',
+      px(1408),
+      px(1098),
+      N,
+      190,
+      { guns: 6, scale: 'brigade' }
+    ),
 
-    // Imperial Guard
-    unit('fr-young-guard', 'Young Guard', 'Imperial Guard', 'france', 'guard', 1185, 1190, N, 4200),
-    unit('fr-mid-guard', 'Middle Guard', 'Imperial Guard', 'france', 'guard', 1095, 1245, N, 4100),
-    unit('fr-old-guard', 'Old Guard', 'Imperial Guard', 'france', 'guard', 1275, 1245, N, 4800),
-    unit('fr-guard-cav', 'Guard Cavalry', 'Imperial Guard', 'france', 'cavalry', 1395, 1188, N, 3600),
-    unit('fr-guard-art', 'Guard Artillery', 'Imperial Guard', 'france', 'artillery', 1185, 1295, N, 400, {
-      guns: 6,
-      scale: 'brigade',
+    // Imperial Guard — Young Guard, Middle Guard, Old Guard, Guard Cavalry & Guard Artillery
+    ...make16BattalionDivision(
+      'fr-young-guard',
+      'Imperial Guard',
+      'Young Guard (Duhesme)',
+      'france',
+      'guard',
+      px(1080),
+      px(1205),
+      N,
+      ['1st Tirailleurs', '3rd Tirailleurs', '1st Voltigeurs', '3rd Voltigeurs'],
+      4200
+    ),
+    ...make16BattalionDivision(
+      'fr-mid-guard',
+      'Imperial Guard',
+      'Middle Guard (Morand)',
+      'france',
+      'guard',
+      px(1218),
+      px(1258),
+      N,
+      ['3rd Grenadiers', '4th Grenadiers', '3rd Chasseurs', '4th Chasseurs'],
+      4100
+    ),
+    ...make16BattalionDivision(
+      'fr-old-guard',
+      'Imperial Guard',
+      'Old Guard (Friant)',
+      'france',
+      'guard',
+      px(1365),
+      px(1258),
+      N,
+      ['1st Grenadiers', '2nd Grenadiers', '1st Chasseurs', '2nd Chasseurs'],
+      4800
+    ),
+    ...make16BattalionDivision(
+      'fr-guard-cav',
+      'Imperial Guard',
+      'Guard Cavalry (Guyot & Lefebvre)',
+      'france',
+      'heavy_cavalry',
+      px(1510),
+      px(1202),
+      N,
+      ['Horse Grenadiers', 'Empress Dragoons', 'Guard Chasseurs', 'Red Lancers'],
+      3600,
+      { brigadeTypes: ['heavy_cavalry', 'cavalry', 'light_cavalry', 'lancers'] }
+    ),
+    makeUnit('fr-guard-art', 'Guard Artillery', 'Imperial Guard', 'Guard Artillery (Desvaux)', 'france', 'artillery', px(1218), px(1335), N, 420, {
+      guns: 8,
+      scale: 'division',
     }),
-    unit('fr-napoleon-hq', 'Imperial HQ', 'Imperial Guard', 'france', 'hq', 1190, 1115, N, 300, { scale: 'battalion' }),
+    makeUnit('fr-napoleon-hq', 'Imperial HQ', 'Imperial Guard', 'Imperial Headquarters', 'france', 'hq', px(1218), px(1148), N, 300, {
+      scale: 'battalion',
+    }),
 
     // ==================== ANGLO-ALLIED ARMY (Wellington) ====================
-    // Forward Strongpoint Garrisons
-    unit('br-hougoumont', 'Coldstream Gds', 'I Corps (Orange)', 'britain', 'guard', 705, 768, S, 1800, {
+    // Forward Strongpoints
+    makeUnit('br-hougoumont', 'Coldstream & 3rd Gds', 'I Corps (Orange)', '1st British Div (Cooke)', 'britain', 'guard', px(706), px(768), SO, 1800, {
       scale: 'battalion',
       firing: true,
     }),
-    unit('br-lhs', '2nd KGL Light', 'I Corps (Orange)', 'hanover', 'skirmisher', 1110, 682, S, 420, {
+    makeUnit('br-lhs', '2nd KGL Light Bn', 'I Corps (Orange)', '3rd British Div (Alten)', 'hanover', 'skirmisher', px(1110), px(682), SO, 420, {
       scale: 'battalion',
     }),
-    unit('al-papelotte', 'Saxe-Weimar', 'Reserve (Picton)', 'allied', 'infantry', 1625, 706, S, 3200, {
+    ...make16BattalionDivision(
+      'al-papelotte',
+      'I Corps (Orange)',
+      '2nd Dutch-Belgian (Perponcher)',
+      'allied',
+      'infantry',
+      px(1640),
+      px(702),
+      SO,
+      ['2nd Nassau · 1st', '2nd Nassau · 2nd', '2nd Nassau · 3rd', 'Orange-Nassau 28th'],
+      3200
+    ),
+
+    // II Corps — Lord Hill (Right Wing)
+    ...make16BattalionDivision(
+      'al-chasse',
+      'II Corps (Hill)',
+      '3rd Dutch-Belgian (Chassé)',
+      'allied',
+      'infantry',
+      px(382),
+      px(585),
+      SO,
+      ['1st Bde · Detmers A', '1st Bde · Detmers B', "2nd Bde · D'Aubremé A", "2nd Bde · D'Aubremé B"],
+      6400
+    ),
+    makeUnit('br-mitchell', '4th Bde (Mitchell)', 'II Corps (Hill)', '4th British Div (Colville)', 'britain', 'infantry', px(548), px(575), SO, 1800, {
+      scale: 'brigade',
+    }),
+    ...make16BattalionDivision(
+      'br-clinton',
+      'II Corps (Hill)',
+      '2nd British Div (Clinton)',
+      'britain',
+      'infantry',
+      px(685),
+      px(490),
+      SO,
+      ['3rd Light Bde (Adam)', '1st KGL Bde (Du Plat)', '3rd Hanoverian (Halkett)', '2nd Div Reserve'],
+      6200
+    ),
+
+    // I Corps — Prince of Orange
+    ...make16BattalionDivision(
+      'br-cooke',
+      'I Corps (Orange)',
+      '1st British Div (Cooke)',
+      'britain',
+      'guard',
+      px(845),
+      px(555),
+      SO,
+      ['1st Gds · 2nd/1st', '1st Gds · 3rd/1st', '2nd Gds · Coldstream', '2nd Gds · 3rd Guards'],
+      3800
+    ),
+    ...make16BattalionDivision(
+      'br-alten',
+      'I Corps (Orange)',
+      '3rd British Div (Alten)',
+      'britain',
+      'infantry',
+      px(1015),
+      px(562),
+      SO,
+      ['5th Brit Bde (Halkett)', '2nd KGL Bde (Ompteda)', '1st Han Bde (Kielman.)', '3rd Div Reserve'],
+      6500
+    ),
+    makeUnit('al-bylandt', '1st Bde (Bylandt)', 'I Corps (Orange)', '2nd Dutch-Belgian (Perponcher)', 'allied', 'infantry', px(1248), px(592), SO, 3200, {
       scale: 'brigade',
     }),
 
-    // II Corps — Lord Hill (Right Wing, West)
-    unit('al-chasse', 'Chassé', 'II Corps (Hill)', 'allied', 'infantry', 395, 595, S, 6400),
-    unit('br-mitchell', 'Mitchell', 'II Corps (Hill)', 'britain', 'infantry', 565, 590, S, 1800, { scale: 'brigade' }),
-    unit('br-clinton', 'Clinton', 'II Corps (Hill)', 'britain', 'infantry', 695, 495, S, 6200),
-
-    // I Corps — Prince of Orange (Right-Center)
-    unit('br-cooke', 'Cooke (Guards)', 'I Corps (Orange)', 'britain', 'guard', 825, 560, S, 3800),
-    unit('br-alten', 'Alten', 'I Corps (Orange)', 'britain', 'infantry', 990, 562, S, 6500),
-    unit('al-bylandt', 'Bylandt', 'I Corps (Orange)', 'allied', 'infantry', 1245, 588, S, 3200, { scale: 'brigade' }),
-
-    // Reserve — Picton, Brunswick, Hanover, Kruse (Left-Center)
-    unit('br-kempt', 'Kempt (5th Div)', 'Reserve (Picton)', 'britain', 'infantry', 1235, 512, S, 2600, { scale: 'brigade' }),
-    unit('br-pack', 'Pack (5th Div)', 'Reserve (Picton)', 'britain', 'infantry', 1365, 522, S, 2300, { scale: 'brigade' }),
-    unit('br-best', 'Best (Hanover)', 'Reserve (Picton)', 'hanover', 'infantry', 1485, 534, S, 2500, { scale: 'brigade' }),
-    unit('br-lambert', 'Lambert', 'Reserve (Picton)', 'britain', 'infantry', 1115, 368, S, 2300, { scale: 'brigade' }),
-    unit('al-brunswick', 'Brunswick', 'Reserve (Picton)', 'brunswick', 'infantry', 965, 415, S, 5400),
-    unit('al-kruse', 'Kruse (Nassau)', 'Reserve (Picton)', 'allied', 'infantry', 1055, 445, S, 2900, { scale: 'brigade' }),
-
-    // Allied Artillery along Mont-Saint-Jean ridge
-    unit('br-art-1', 'Guards Battery', 'Royal Artillery', 'britain', 'artillery', 845, 598, S, 220, {
-      guns: 5,
+    // Reserve Corps — Picton, Lambert, Brunswick, Nassau
+    ...make16BattalionDivision(
+      'br-picton',
+      'Reserve (Picton)',
+      '5th British Div (Picton)',
+      'britain',
+      'infantry',
+      px(1345),
+      px(520),
+      SO,
+      ['8th Brit Bde (Kempt)', '9th Brit Bde (Pack)', 'Highland Brigade', '5th Div Reserve'],
+      4900
+    ),
+    makeUnit('br-best', '4th Hanoverian (Best)', 'Reserve (Picton)', '6th British Div (Cole)', 'hanover', 'infantry', px(1515), px(534), SO, 2500, {
       scale: 'brigade',
     }),
-    unit('br-art-2', 'Mercer & Lloyd', 'Royal Artillery', 'britain', 'artillery', 1015, 598, S, 260, {
-      guns: 6,
+    makeUnit('br-lambert', '10th Bde (Lambert)', 'Reserve (Picton)', '6th British Div (Cole)', 'britain', 'infantry', px(1145), px(368), SO, 2300, {
       scale: 'brigade',
     }),
-    unit('br-art-3', 'Rogers & Rettberg', 'Royal Artillery', 'britain', 'artillery', 1320, 560, S, 240, {
-      guns: 5,
+    ...make16BattalionDivision(
+      'al-brunswick',
+      'Reserve (Picton)',
+      'Brunswick Corps',
+      'brunswick',
+      'infantry',
+      px(932),
+      px(408),
+      SO,
+      ['Avant-Garde & Guard', '1st Line · Light', '2nd Line · Guard', '3rd Line & Reserve'],
+      5400
+    ),
+    makeUnit('al-kruse', '1st Nassau (Kruse)', 'Reserve (Picton)', 'Nassau Contingent (Kruse)', 'allied', 'infantry', px(1085), px(448), SO, 2900, {
       scale: 'brigade',
     }),
 
-    // Allied Cavalry — Lord Uxbridge
-    unit('br-household', 'Household Bde', 'Cavalry (Uxbridge)', 'britain', 'cavalry', 1025, 492, S, 1200, { scale: 'brigade' }),
-    unit('br-union', 'Union Brigade', 'Cavalry (Uxbridge)', 'britain', 'cavalry', 1295, 438, S, 1200, { scale: 'brigade' }),
-    unit('br-dornberg', 'Grant & Dörnberg', 'Cavalry (Uxbridge)', 'hanover', 'cavalry', 810, 440, S, 2200, { scale: 'brigade' }),
-    unit('br-vandeleur', 'Vandeleur', 'Cavalry (Uxbridge)', 'britain', 'cavalry', 1605, 520, S, 1200, { scale: 'brigade' }),
-    unit('br-vivian', 'Vivian', 'Cavalry (Uxbridge)', 'britain', 'cavalry', 1735, 535, S, 1300, { scale: 'brigade' }),
-    unit('br-wellington-hq', 'Wellington HQ', 'I Corps (Orange)', 'britain', 'hq', 1090, 498, S, 260, { scale: 'battalion' }),
-
-    // ==================== PRUSSIAN ARMY (Blücher — arrives east) ====================
-    unit('pr-losthin', 'Losthin (15th)', 'IV Corps (Bülow)', 'prussia', 'infantry', 2225, 845, W, 7200, {
-      formation: 'column',
-      visible: false,
-    }),
-    unit('pr-hiller', 'Hiller (16th)', 'IV Corps (Bülow)', 'prussia', 'infantry', 2265, 965, W, 6800, {
-      formation: 'column',
-      visible: false,
-    }),
-    unit('pr-ryssel', 'Ryssel (14th)', 'IV Corps (Bülow)', 'prussia', 'infantry', 2285, 1085, W, 6900, {
-      formation: 'column',
-      visible: false,
-    }),
-    unit('pr-cav-bulow', 'Prince William', 'IV Corps (Bülow)', 'prussia', 'cavalry', 2165, 905, W, 3100, {
-      scale: 'brigade',
-      visible: false,
-    }),
-    unit('pr-art-bulow', 'IV Corps Guns', 'IV Corps (Bülow)', 'prussia', 'artillery', 2125, 1010, W, 360, {
+    // Royal & Allied Artillery along Mont-Saint-Jean ridge
+    makeUnit('br-art-1', 'Guards & Bolton Batts', 'Royal Artillery', 'I Corps Artillery', 'britain', 'artillery', px(845), px(612), SO, 220, {
       guns: 6,
       scale: 'division',
-      visible: false,
     }),
-    unit('pr-zieten', 'Zieten Advance', 'I Corps (Zieten)', 'prussia', 'infantry', 2245, 545, W, 8500, {
-      formation: 'column',
-      visible: false,
+    makeUnit('br-art-2', 'Mercer & Lloyd Batts', 'Royal Artillery', 'Reserve Artillery', 'britain', 'artillery', px(1035), px(612), SO, 260, {
+      guns: 6,
+      scale: 'division',
     }),
-    unit('br-hanover-flag-aux', 'Kielmansegg', 'I Corps (Orange)', 'hanover', 'infantry', 905, 562, S, 2400, { scale: 'brigade' }),
-    unit('pr-blucher-hq', 'Blücher HQ', 'IV Corps (Bülow)', 'prussia', 'hq', 2180, 965, W, 240, {
+    makeUnit('br-art-3', 'Rogers & Rettberg', 'Royal Artillery', 'Left Wing Artillery', 'britain', 'artillery', px(1345), px(578), SO, 240, {
+      guns: 6,
+      scale: 'division',
+    }),
+    makeUnit('br-art-hill', 'Symes & Napier Batts', 'II Corps (Hill)', '2nd Div Artillery', 'britain', 'artillery', px(618), px(534), SO, 210, {
+      guns: 6,
+      scale: 'brigade',
+    }),
+    makeUnit('br-art-brunswick', 'Heinemann Battery', 'Reserve (Picton)', 'Brunswick Artillery', 'brunswick', 'artillery', px(945), px(586), SO, 190, {
+      guns: 6,
+      scale: 'brigade',
+    }),
+    makeUnit('br-art-pap', 'Byleveld & Rettberg', 'Reserve (Picton)', 'Left Flank Battery', 'allied', 'artillery', px(1572), px(626), SO, 200, {
+      guns: 6,
+      scale: 'brigade',
+    }),
+
+    // Allied Cavalry Corps — Lord Uxbridge
+    ...make16BattalionDivision(
+      'br-household',
+      'Cavalry Corps (Uxbridge)',
+      '1st Household Bde (Somerset)',
+      'britain',
+      'heavy_cavalry',
+      px(1015),
+      px(475),
+      SO,
+      ['1st Life Guards', '2nd Life Guards', 'Royal Horse Guards', '1st King Dragoon Gds'],
+      1220
+    ),
+    ...make16BattalionDivision(
+      'br-union',
+      'Cavalry Corps (Uxbridge)',
+      '2nd Union Bde (Ponsonby)',
+      'britain',
+      'heavy_cavalry',
+      px(1310),
+      px(425),
+      SO,
+      ['1st Royal Dragoons', '2nd Scots Greys', '6th Inniskilling', 'Union Reserve Sqdn'],
+      1200
+    ),
+    makeUnit('br-dornberg', '3rd & 5th Bdes (Dörnberg/Grant)', 'Cavalry Corps (Uxbridge)', 'Light Cavalry Brigades', 'hanover', 'light_cavalry', px(795), px(425), SO, 2200, {
+      scale: 'brigade',
+    }),
+    makeUnit('br-aren', '7th Bde · KGL Dragoons', 'Cavalry Corps (Uxbridge)', 'Medium & Heavy Reserve', 'hanover', 'cavalry', px(895), px(352), SO, 1080, {
+      scale: 'brigade',
+    }),
+    makeUnit('al-trip', 'Heavy Carabiniers (Trip)', 'Cavalry Corps (Uxbridge)', 'Dutch-Belgian Cavalry (Collaert)', 'allied', 'heavy_cavalry', px(695), px(382), SO, 1230, {
+      scale: 'brigade',
+    }),
+    makeUnit('al-merlen', 'Light Cav (Ghigny/Merlen)', 'Cavalry Corps (Uxbridge)', 'Dutch-Belgian Cavalry (Collaert)', 'allied', 'light_cavalry', px(575), px(405), SO, 1850, {
+      scale: 'brigade',
+    }),
+    makeUnit('br-vandeleur', '4th Light Bde (Vandeleur)', 'Cavalry Corps (Uxbridge)', 'Light Cavalry Brigades', 'britain', 'light_cavalry', px(1625), px(520), SO, 1200, {
+      scale: 'brigade',
+    }),
+    makeUnit('br-vivian', '6th Light Bde (Vivian)', 'Cavalry Corps (Uxbridge)', 'Light Cavalry Brigades', 'britain', 'light_cavalry', px(1765), px(535), SO, 1300, {
+      scale: 'brigade',
+    }),
+    makeUnit('br-wellington-hq', 'Wellington HQ', 'I Corps (Orange)', 'Allied High Command', 'britain', 'hq', px(1090), px(420), SO, 260, {
+      scale: 'battalion',
+    }),
+
+    // ==================== PRUSSIAN ARMY (Blücher — arrives gradually down eastern roads) ====================
+    makeUnit('pr-cav-bulow', 'IV Corps Hussars (Pr. William)', 'IV Corps (Bülow)', 'IV Corps Cavalry Reserve', 'prussia', 'light_cavalry', px(2415), px(608), W, 1650, {
+      scale: 'brigade',
+      visible: false,
+      arriveTimeMinutes: 12 * 60 + 45,
+      waypoints: [
+        { x: px(2280), y: px(680) },
+        { x: px(2200), y: px(810) },
+        { x: px(2040), y: px(1015) },
+        { x: px(1935), y: px(925) },
+      ],
+    }),
+    makeUnit('pr-uhlan-bulow', '2nd Silesian Uhlans (Bülow)', 'IV Corps (Bülow)', 'IV Corps Cavalry Reserve', 'prussia', 'lancers', px(2422), px(622), W, 1150, {
+      scale: 'brigade',
+      visible: false,
+      arriveTimeMinutes: 13 * 60 + 15,
+      waypoints: [
+        { x: px(2280), y: px(680) },
+        { x: px(2200), y: px(810) },
+        { x: px(2040), y: px(1015) },
+        { x: px(1965), y: px(965) },
+      ],
+    }),
+    makeUnit('pr-drag-bulow', '1st W. Prussian Dragoons', 'IV Corps (Bülow)', 'IV Corps Cavalry Reserve', 'prussia', 'cavalry', px(2428), px(600), W, 980, {
+      scale: 'brigade',
+      visible: false,
+      arriveTimeMinutes: 13 * 60 + 50,
+      waypoints: [
+        { x: px(2280), y: px(680) },
+        { x: px(2200), y: px(810) },
+        { x: px(2040), y: px(1015) },
+        { x: px(1995), y: px(1010) },
+      ],
+    }),
+    makeUnit('pr-blucher-hq', 'Blücher HQ', 'IV Corps (Bülow)', 'Prussian High Command', 'prussia', 'hq', px(2420), px(616), W, 240, {
       scale: 'battalion',
       visible: false,
+      arriveTimeMinutes: 13 * 60 + 5,
+      waypoints: [
+        { x: px(2280), y: px(680) },
+        { x: px(2200), y: px(810) },
+        { x: px(2105), y: px(960) },
+      ],
+    }),
+    ...make16BattalionDivision(
+      'pr-losthin',
+      'IV Corps (Bülow)',
+      '15th Brigade (Losthin)',
+      'prussia',
+      'infantry',
+      px(2425),
+      px(610),
+      W,
+      ['18th Infantry', '3rd Silesian', '4th Silesian', 'Fusilier Bn'],
+      7200,
+      {
+        formation: 'column',
+        visible: false,
+        arriveTimeMinutes: 13 * 60 + 30,
+        waypoints: [
+          { x: px(2280), y: px(680) },
+          { x: px(2200), y: px(810) },
+          { x: px(2040), y: px(1015) },
+          { x: px(1885), y: px(1080) },
+          { x: px(1795), y: px(1005) },
+        ],
+      }
+    ),
+    ...make16BattalionDivision(
+      'pr-hiller',
+      'IV Corps (Bülow)',
+      '16th Brigade (Hiller)',
+      'prussia',
+      'infantry',
+      px(2435),
+      px(612),
+      W,
+      ['15th Infantry', '1st Silesian', '2nd Silesian', 'Jäger Detachment'],
+      6800,
+      {
+        formation: 'column',
+        visible: false,
+        arriveTimeMinutes: 14 * 60 + 15,
+        waypoints: [
+          { x: px(2280), y: px(680) },
+          { x: px(2200), y: px(810) },
+          { x: px(2040), y: px(1015) },
+          { x: px(1875), y: px(1120) },
+          { x: px(1755), y: px(1152) },
+        ],
+      }
+    ),
+    makeUnit('pr-art-bulow', 'IV Corps Artillery', 'IV Corps (Bülow)', 'IV Corps Artillery', 'prussia', 'artillery', px(2430), px(616), W, 360, {
+      guns: 8,
+      scale: 'division',
+      visible: false,
+      arriveTimeMinutes: 14 * 60 + 35,
+      waypoints: [
+        { x: px(2280), y: px(680) },
+        { x: px(2200), y: px(810) },
+        { x: px(2040), y: px(1015) },
+        { x: px(1935), y: px(1095) },
+      ],
+    }),
+    ...make16BattalionDivision(
+      'pr-ryssel',
+      'IV Corps (Bülow)',
+      '14th Brigade (Ryssel)',
+      'prussia',
+      'infantry',
+      px(2440),
+      px(614),
+      W,
+      ['11th Infantry', '1st Pomeranian', '2nd Pomeranian', 'Landwehr'],
+      6900,
+      {
+        formation: 'column',
+        visible: false,
+        arriveTimeMinutes: 15 * 60,
+        waypoints: [
+          { x: px(2280), y: px(680) },
+          { x: px(2200), y: px(810) },
+          { x: px(2040), y: px(1015) },
+          { x: px(1885), y: px(1145) },
+          { x: px(1815), y: px(1245) },
+        ],
+      }
+    ),
+    ...make16BattalionDivision(
+      'pr-zieten',
+      'I Corps (Zieten)',
+      '1st & 2nd Brigades (Steinmetz/Pirch)',
+      'prussia',
+      'infantry',
+      px(2415),
+      px(476),
+      W,
+      ['12th Infantry', '24th Infantry', '6th Infantry', 'I Corps Uhlans'],
+      7860,
+      {
+        brigadeTypes: ['infantry', 'infantry', 'infantry', 'lancers'],
+        formation: 'column',
+        visible: false,
+        arriveTimeMinutes: 16 * 60,
+        waypoints: [
+          { x: px(2120), y: px(516) },
+          { x: px(1855), y: px(562) },
+          { x: px(1715), y: px(685) },
+        ],
+      }
+    ),
+    makeUnit('pr-art-zieten', 'I Corps Horse Battery', 'I Corps (Zieten)', 'I Corps Artillery', 'prussia', 'artillery', px(2428), px(482), W, 230, {
+      guns: 6,
+      scale: 'brigade',
+      visible: false,
+      arriveTimeMinutes: 16 * 60 + 15,
+      waypoints: [
+        { x: px(2120), y: px(516) },
+        { x: px(1855), y: px(562) },
+        { x: px(1748), y: px(632) },
+      ],
     }),
   ];
 
   const initialArrows: BattleArrow[] = [
-    arrow('ar-init-1', 'france', 'advance', 725, 908, 720, 860, 712, 804, 15, 'Hougoumont'),
-    arrow('ar-init-2', 'france', 'bombardment', 1395, 902, 1345, 740, 1290, 595, 10),
+    makeArrow('ar-init-1', 'france', 'advance', px(720), px(885), px(714), px(835), px(710), px(790), 22, 'Hougoumont'),
+    makeArrow('ar-init-2', 'france', 'bombardment', px(1395), px(895), px(1345), px(740), px(1290), px(595), 14),
   ];
 
-  // Epic History TV banner flags with crisp top label plates
   const flags: BattleFlag[] = [
-    { id: 'fl-fr-2nd', faction: 'france', x: 755, y: 970, scale: 0.9, label: 'II Corps', style: 'standard' },
-    { id: 'fl-fr-1st', faction: 'france', x: 1410, y: 1005, scale: 0.9, label: 'I Corps', style: 'standard' },
-    { id: 'fl-fr-guard', faction: 'france', x: 1212, y: 1230, scale: 1.0, label: 'Imperial Guard', style: 'standard' },
-    { id: 'fl-br-main', faction: 'britain', x: 1052, y: 382, scale: 1.0, label: 'Anglo-Allied', style: 'standard' },
-    { id: 'fl-nl-main', faction: 'allied', x: 405, y: 552, scale: 0.85, label: 'Netherlands', style: 'standard' },
-    { id: 'fl-han-main', faction: 'hanover', x: 1495, y: 492, scale: 0.82, label: 'Hanover', style: 'standard' },
-    { id: 'fl-bruns-main', faction: 'brunswick', x: 965, y: 374, scale: 0.82, label: 'Brunswick', style: 'standard' },
-    { id: 'fl-pr-main', faction: 'prussia', x: 2295, y: 745, scale: 0.98, label: 'Prussia', style: 'standard' },
-    { id: 'fl-houg', faction: 'britain', x: 748, y: 746, scale: 0.65, style: 'pennant' },
-    { id: 'fl-lhs', faction: 'hanover', x: 1130, y: 668, scale: 0.65, style: 'pennant' },
-    { id: 'fl-pap', faction: 'allied', x: 1612, y: 694, scale: 0.6, style: 'pennant' },
-    { id: 'fl-plan', faction: 'france', x: 1672, y: 1126, scale: 0.65, style: 'pennant' },
+    { id: 'fl-fr-2nd', faction: 'france', x: px(760), y: px(992), scale: 0.96, label: 'II Corps', style: 'standard' },
+    { id: 'fl-fr-1st', faction: 'france', x: px(1410), y: px(1025), scale: 0.96, label: 'I Corps', style: 'standard' },
+    { id: 'fl-fr-guard', faction: 'france', x: px(1235), y: px(1225), scale: 1.05, label: 'Imperial Guard', style: 'standard' },
+    { id: 'fl-br-main', faction: 'britain', x: px(1055), y: px(375), scale: 1.05, label: 'Anglo-Allied', style: 'standard' },
+    { id: 'fl-nl-main', faction: 'allied', x: px(392), y: px(538), scale: 0.88, label: 'Netherlands', style: 'standard' },
+    { id: 'fl-han-main', faction: 'hanover', x: px(1515), y: px(492), scale: 0.85, label: 'Hanover', style: 'standard' },
+    { id: 'fl-bruns-main', faction: 'brunswick', x: px(945), y: px(368), scale: 0.85, label: 'Brunswick', style: 'standard' },
+    { id: 'fl-pr-main', faction: 'prussia', x: px(2295), y: px(745), scale: 1.02, label: 'Prussia', style: 'standard' },
+    { id: 'fl-houg', faction: 'britain', x: px(748), y: px(746), scale: 0.72, style: 'pennant' },
+    { id: 'fl-lhs', faction: 'hanover', x: px(1132), y: px(668), scale: 0.72, style: 'pennant' },
+    { id: 'fl-pap', faction: 'allied', x: px(1616), y: px(694), scale: 0.68, style: 'pennant' },
+    { id: 'fl-plan', faction: 'france', x: px(1672), y: px(1126), scale: 0.72, style: 'pennant' },
   ];
 
-  // Epic History TV historical oil portraits positioned directly above divisions & corps
   const portraits: BattlePortrait[] = [
-    // Supreme Commanders
-    presetPortrait('pt-napoleon', 'napoleon', 1175, 1338, {
-      scale: 0.92,
+    makePresetPortrait('pt-napoleon', 'napoleon', px(1218), px(1405), {
+      scale: 0.94,
       name: 'Napoleon',
       title: 'Emperor of the French',
-      anchorX: 1190,
-      anchorY: 1145,
+      attachedUnitId: 'fr-napoleon-hq',
+      offsetX: 0,
+      offsetY: px(255),
+      anchorX: px(1218),
+      anchorY: px(1162),
     }),
-    presetPortrait('pt-wellington', 'wellington', 1088, 295, {
-      scale: 0.92,
+    makePresetPortrait('pt-wellington', 'wellington', px(1090), px(225), {
+      scale: 0.94,
       name: 'Wellington',
       title: 'Allied Commander',
-      anchorX: 1090,
-      anchorY: 468,
+      attachedUnitId: 'br-wellington-hq',
+      offsetX: 0,
+      offsetY: -px(195),
+      anchorX: px(1090),
+      anchorY: px(406),
     }),
-    // French Division / Corps Commanders above divisions
-    presetPortrait('pt-reille', 'reille', 845, 868, {
-      scale: 0.72,
-      name: 'Reille',
+    makePresetPortrait('pt-reille', 'reille', px(965), px(1045), {
+      scale: 0.74,
+      name: 'General Reille',
       title: 'II French Corps',
+      attachedUnitId: 'fr-bachelu-1',
+      offsetX: -px(75),
+      offsetY: px(92),
     }),
-    presetPortrait('pt-derlon', 'derlon', 1425, 882, {
+    makePresetPortrait('pt-jerome', 'jerome', px(612), px(968), {
       scale: 0.72,
+      name: 'Jérôme Bonaparte',
+      title: '6th Division',
+      attachedUnitId: 'fr-jerome-1',
+      offsetX: -px(108),
+      offsetY: px(36),
+    }),
+    makePresetPortrait('pt-foy', 'foy', px(822), px(1024), {
+      scale: 0.72,
+      name: 'General Foy',
+      title: '9th Division',
+      attachedUnitId: 'fr-foy-1',
+      offsetX: -px(58),
+      offsetY: px(78),
+    }),
+    makePresetPortrait('pt-derlon', 'derlon', px(1425), px(1062), {
+      scale: 0.76,
       name: "d'Erlon",
       title: 'I French Corps',
+      attachedUnitId: 'fr-donzelot-1',
+      offsetX: px(32),
+      offsetY: px(96),
     }),
-    presetPortrait('pt-kellermann', 'kellermann', 840, 1005, {
-      scale: 0.68,
+    makePresetPortrait('pt-durutte', 'durutte', px(1735), px(1058), {
+      scale: 0.7,
+      name: 'General Durutte',
+      title: '4th Division',
+      attachedUnitId: 'fr-durutte-1',
+      offsetX: px(98),
+      offsetY: px(78),
+    }),
+    makePresetPortrait('pt-kellermann', 'kellermann', px(735), px(1148), {
+      scale: 0.72,
       name: 'Kellermann',
       title: 'III Cavalry Corps',
+      attachedUnitId: 'fr-kellermann-1',
+      offsetX: -px(92),
+      offsetY: px(72),
     }),
-    presetPortrait('pt-ney', 'ney', 1355, 1145, {
-      scale: 0.78,
-      name: 'Ney',
-      title: 'Center Wing',
-    }),
-    // Allied Division / Corps Commanders above divisions
-    presetPortrait('pt-hill', 'hill', 555, 475, {
+    makePresetPortrait('pt-lobau', 'lobau', px(1095), px(1188), {
       scale: 0.72,
+      name: 'Lobau',
+      title: 'VI French Corps',
+      attachedUnitId: 'fr-simmer-1',
+      offsetX: -px(20),
+      offsetY: px(88),
+    }),
+    makePresetPortrait('pt-duhesme', 'duhesme', px(965), px(1265), {
+      scale: 0.68,
+      name: 'Duhesme',
+      title: 'Young Guard',
+      attachedUnitId: 'fr-young-guard-1',
+      offsetX: -px(96),
+      offsetY: px(68),
+    }),
+    makePresetPortrait('pt-friant', 'friant', px(1420), px(1335), {
+      scale: 0.7,
+      name: 'Friant',
+      title: 'Old Guard',
+      attachedUnitId: 'fr-old-guard-1',
+      offsetX: px(62),
+      offsetY: px(84),
+    }),
+    makePresetPortrait('pt-lefebvre', 'lefebvre', px(1625), px(1245), {
+      scale: 0.68,
+      name: 'Lefebvre-Desn.',
+      title: 'Guard Cavalry',
+      attachedUnitId: 'fr-guard-cav-1',
+      offsetX: px(106),
+      offsetY: px(52),
+    }),
+    makePresetPortrait('pt-chasse', 'chasse', px(292), px(512), {
+      scale: 0.72,
+      name: 'Chassé',
+      title: '3rd Dutch Div',
+      attachedUnitId: 'al-chasse-1',
+      offsetX: -px(88),
+      offsetY: -px(78),
+    }),
+    makePresetPortrait('pt-hill', 'hill', px(608), px(398), {
+      scale: 0.74,
       name: 'Lord Hill',
       title: 'II Allied Corps',
+      attachedUnitId: 'br-clinton-1',
+      offsetX: -px(68),
+      offsetY: -px(96),
     }),
-    presetPortrait('pt-orange', 'orange', 905, 462, {
-      scale: 0.72,
-      name: 'Prince of Orange',
+    makePresetPortrait('pt-orange', 'orange', px(985), px(462), {
+      scale: 0.74,
+      name: 'Pr. of Orange',
       title: 'I Allied Corps',
+      attachedUnitId: 'br-alten-1',
+      offsetX: -px(28),
+      offsetY: -px(108),
     }),
-    presetPortrait('pt-picton', 'picton', 1315, 426, {
-      scale: 0.72,
+    makePresetPortrait('pt-picton', 'picton', px(1365), px(412), {
+      scale: 0.74,
       name: 'Picton',
       title: '5th Division',
+      attachedUnitId: 'br-picton-1',
+      offsetX: px(42),
+      offsetY: -px(110),
     }),
-    presetPortrait('pt-uxbridge', 'uxbridge', 1495, 360, {
-      scale: 0.74,
+    makePresetPortrait('pt-uxbridge', 'uxbridge', px(1545), px(332), {
+      scale: 0.76,
       name: 'Uxbridge',
       title: 'Allied Cavalry',
+      attachedUnitId: 'br-union-1',
+      offsetX: px(185),
+      offsetY: -px(92),
     }),
-    // Prussian Commanders above arriving divisions
-    presetPortrait('pt-blucher', 'blucher', 2175, 1215, {
-      scale: 0.88,
+    makePresetPortrait('pt-blucher', 'blucher', px(2180), px(1205), {
+      scale: 0.9,
       name: 'Blücher',
       title: 'Prussian Army',
-      anchorX: 2150,
-      anchorY: 1020,
+      attachedUnitId: 'pr-blucher-hq',
+      offsetX: px(88),
+      offsetY: px(195),
       visible: false,
     }),
-    presetPortrait('pt-bulow', 'bulow', 2135, 760, {
-      scale: 0.72,
+    makePresetPortrait('pt-bulow', 'bulow', px(2235), px(742), {
+      scale: 0.74,
       name: 'Bülow',
       title: 'IV Prussian Corps',
+      attachedUnitId: 'pr-losthin-1',
+      offsetX: px(108),
+      offsetY: -px(78),
       visible: false,
     }),
-    presetPortrait('pt-zieten', 'zieten', 2205, 445, {
-      scale: 0.72,
+    makePresetPortrait('pt-zieten', 'zieten', px(2245), px(425), {
+      scale: 0.74,
       name: 'Zieten',
       title: 'I Prussian Corps',
+      attachedUnitId: 'pr-zieten-1',
+      offsetX: px(92),
+      offsetY: -px(96),
       visible: false,
     }),
   ];
 
-  const burnSites: BurnSite[] = [
-    { id: 'bn-houg', x: 698, y: 762, intensity: 0.85 },
-  ];
-
-  // ==================== 7 HISTORICAL WATERLOO KEYFRAMES ====================
-  const keyframes: Keyframe[] = [
-    {
-      id: 'kf-1',
-      timeLabel: '11:30',
-      title: 'Assault on Hougoumont',
-      caption:
-        'After rain delays the morning deployment, Jérôme Bonaparte’s division opens the battle against the walled Château d’Hougoumont.',
-      duration: 5.5,
-      units: {
-        'fr-jerome': { x: 725, y: 925, angle: N, formation: 'column', firing: true },
-        'br-hougoumont': { x: 705, y: 768, angle: S, firing: true },
-        'fr-art-reille': { firing: true },
-        'fr-gb-1': { firing: false },
-        'fr-gb-2': { firing: false },
-        'fr-gb-3': { firing: false },
-        'pr-losthin': { visible: false },
-        'pr-hiller': { visible: false },
-        'pr-ryssel': { visible: false },
-        'pr-cav-bulow': { visible: false },
-        'pr-art-bulow': { visible: false },
-        'pr-zieten': { visible: false },
-        'pr-blucher-hq': { visible: false },
-      },
-      arrows: initialArrows,
-      burnSites: [{ id: 'bn-houg', x: 698, y: 762, intensity: 0.8 }],
-      portraitVisibility: { 'pt-blucher': false, 'pt-bulow': false, 'pt-zieten': false },
-      flagFactions: { 'fl-lhs': 'hanover', 'fl-plan': 'france', 'fl-houg': 'britain' },
-      bursts: [
-        { kind: 'cannon', x1: 845, y1: 898, x2: 710, y2: 770 },
-        { kind: 'volley', x1: 690, y1: 825, x2: 750, y2: 825 },
-      ],
-    },
-    {
-      id: 'kf-2',
-      timeLabel: '12:00',
-      title: 'The Grand Battery Opens Fire',
-      caption:
-        'Eighty French guns thunder from La Belle Alliance ridge, pounding Wellington’s center while soggy mud absorbs many bouncing roundshot.',
-      duration: 5.5,
-      units: {
-        'fr-jerome': { x: 716, y: 845, angle: N, formation: 'column', firing: true, strength: 6900 },
-        'fr-foy': { x: 855, y: 905, angle: N, firing: false },
-        'fr-gb-1': { x: 1265, y: 892, firing: true },
-        'fr-gb-2': { x: 1395, y: 896, firing: true },
-        'fr-gb-3': { x: 1520, y: 902, firing: true },
-        'fr-allix': { x: 1235, y: 960, formation: 'column' },
-        'fr-donzelot': { x: 1355, y: 962, formation: 'column' },
-        'fr-marcognet': { x: 1475, y: 966, formation: 'column' },
-        'fr-durutte': { x: 1595, y: 968, formation: 'column' },
-        'al-bylandt': { x: 1255, y: 582, strength: 2700, status: 'engaged' },
-        'br-art-3': { firing: true },
-        'br-art-2': { firing: true },
-      },
-      arrows: [
-        arrow('ar-gb-1', 'france', 'bombardment', 1265, 878, 1230, 725, 1210, 560, 12, '80 Guns'),
-        arrow('ar-gb-2', 'france', 'bombardment', 1395, 882, 1375, 720, 1355, 550, 12),
-        arrow('ar-gb-3', 'france', 'bombardment', 1520, 888, 1505, 730, 1485, 560, 12),
-        arrow('ar-h-2', 'france', 'advance', 725, 915, 695, 855, 704, 796, 15),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 1.05 },
-        { id: 'bn-houg-2', x: 718, y: 780, intensity: 0.7 },
-      ],
-      portraitVisibility: { 'pt-blucher': false, 'pt-bulow': false, 'pt-zieten': false },
-      bursts: [
-        { kind: 'cannon', x1: 1265, y1: 892, x2: 1245, y2: 588 },
-        { kind: 'cannon', x1: 1395, y1: 896, x2: 1365, y2: 530 },
-        { kind: 'cannon', x1: 1520, y1: 902, x2: 1485, y2: 540 },
-      ],
-    },
-    {
-      id: 'kf-3',
-      timeLabel: '13:30',
-      title: "d'Erlon's Great Infantry Assault",
-      caption:
-        'Eighteen thousand men of d’Erlon’s I Corps march across the churned valley in massive columns, driving on La Haye Sainte and Picton’s ridge.',
-      duration: 6.0,
-      units: {
-        'fr-allix': { x: 1185, y: 690, angle: N, formation: 'column', firing: true, status: 'engaged', strength: 3600 },
-        'fr-donzelot': { x: 1305, y: 625, angle: N, formation: 'column', firing: true, status: 'engaged', strength: 4500 },
-        'fr-marcognet': { x: 1435, y: 635, angle: N, formation: 'column', firing: true, status: 'engaged', strength: 3800 },
-        'fr-durutte': { x: 1565, y: 695, angle: N, formation: 'column', firing: true, status: 'engaged', strength: 3500 },
-        'fr-gb-1': { firing: false },
-        'fr-gb-2': { firing: false },
-        'fr-gb-3': { firing: false },
-        'al-bylandt': { x: 1265, y: 470, status: 'wavering', strength: 2100 },
-        'br-kempt': { x: 1245, y: 548, firing: true, status: 'engaged' },
-        'br-pack': { x: 1375, y: 556, firing: true, status: 'engaged' },
-        'br-best': { x: 1495, y: 568, firing: true, status: 'engaged' },
-        'br-lhs': { firing: true, status: 'engaged', strength: 340 },
-        'al-papelotte': { firing: true, status: 'engaged' },
-        'fr-foy': { x: 805, y: 845, angle: NW, firing: true },
-        'pr-losthin': { x: 2295, y: 810, visible: true },
-      },
-      arrows: [
-        arrow('ar-de-1', 'france', 'advance', 1235, 935, 1215, 815, 1185, 705, 18, "d'Erlon I Corps"),
-        arrow('ar-de-2', 'france', 'advance', 1355, 938, 1332, 780, 1308, 638, 18),
-        arrow('ar-de-3', 'france', 'advance', 1475, 942, 1455, 785, 1435, 648, 18),
-        arrow('ar-de-4', 'france', 'advance', 1595, 945, 1582, 815, 1568, 708, 16),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 1.2 },
-        { id: 'bn-houg-2', x: 718, y: 780, intensity: 0.9 },
-      ],
-      portraitVisibility: { 'pt-blucher': false, 'pt-bulow': false, 'pt-zieten': false },
-      bursts: [
-        { kind: 'volley', x1: 1210, y1: 565, x2: 1410, y2: 575 },
-        { kind: 'volley', x1: 1270, y1: 625, x2: 1465, y2: 635 },
-      ],
-    },
-    {
-      id: 'kf-4',
-      timeLabel: '14:00',
-      title: 'Charge of the Heavy Cavalry',
-      caption:
-        'As Picton falls repulsing the columns, Uxbridge unleashes the Household and Union Brigades—driving d’Erlon’s infantry back before overrunning the Grand Battery.',
-      duration: 6.0,
-      units: {
-        'br-household': { x: 1125, y: 785, angle: S, status: 'engaged', strength: 900 },
-        'br-union': { x: 1365, y: 815, angle: S, status: 'engaged', strength: 780 },
-        'fr-allix': { x: 1215, y: 835, angle: N, status: 'wavering', strength: 2500, firing: false },
-        'fr-donzelot': { x: 1345, y: 805, angle: N, status: 'wavering', strength: 2800, firing: false },
-        'fr-marcognet': { x: 1465, y: 795, angle: N, status: 'wavering', strength: 2600, firing: false },
-        'fr-jacquinot': { x: 1555, y: 835, angle: NW, status: 'engaged' },
-        'fr-milhaud': { x: 1395, y: 985, angle: N },
-        'fr-domon': { x: 1585, y: 1035, angle: NE },
-        'fr-simmer': { x: 1365, y: 1085, angle: NE },
-        'br-kempt': { firing: false, strength: 1950 },
-        'br-pack': { firing: false, strength: 1700 },
-        'pr-losthin': { x: 2155, y: 855, visible: true },
-        'pr-cav-bulow': { x: 2075, y: 905, visible: true },
-      },
-      arrows: [
-        arrow('ar-hh', 'britain', 'charge', 1035, 505, 1085, 650, 1128, 775, 18, 'Household Bde'),
-        arrow('ar-un', 'britain', 'charge', 1295, 455, 1335, 645, 1372, 835, 19, 'Union Bde'),
-        arrow('ar-ja', 'france', 'charge', 1715, 960, 1635, 895, 1485, 835, 14),
-        arrow('ar-ret', 'france', 'retreat', 1315, 645, 1338, 745, 1352, 825, 12),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 1.3 },
-        { id: 'bn-houg-2', x: 718, y: 780, intensity: 1.0 },
-      ],
-      portraitVisibility: { 'pt-blucher': true, 'pt-bulow': false, 'pt-zieten': false },
-      bursts: [
-        { kind: 'cannon', x1: 1395, y1: 896, x2: 1365, y2: 790 },
-      ],
-    },
-    {
-      id: 'kf-5',
-      timeLabel: '16:00',
-      title: 'Ney’s Massed Cavalry Charges',
-      caption:
-        'Mistaking Wellington’s rearward shift for a retreat, Marshal Ney hurls thousands of cuirassiers and Guard cavalry between Hougoumont and La Haye Sainte. Allied battalions form solid squares.',
-      duration: 6.5,
-      units: {
-        'br-cooke': { x: 830, y: 518, formation: 'square', firing: true, status: 'engaged', strength: 3100 },
-        'br-alten': { x: 965, y: 525, formation: 'square', firing: true, status: 'engaged', strength: 5200 },
-        'br-clinton': { x: 715, y: 495, formation: 'square', firing: true, status: 'engaged', strength: 5400 },
-        'al-brunswick': { x: 905, y: 448, formation: 'square', firing: true, status: 'engaged', strength: 4500 },
-        'al-kruse': { x: 1055, y: 498, formation: 'square', firing: true, status: 'engaged', strength: 2500 },
-        'br-household': { x: 1015, y: 418, strength: 620, status: 'steady' },
-        'br-union': { x: 1290, y: 405, strength: 540, status: 'steady' },
-        'br-lambert': { x: 1215, y: 520, formation: 'line' },
-
-        'fr-milhaud': { x: 995, y: 635, angle: NW, status: 'engaged', strength: 2300 },
-        'fr-kellermann': { x: 865, y: 645, angle: N, status: 'engaged', strength: 2700 },
-        'fr-guard-cav': { x: 945, y: 725, angle: N, status: 'engaged', strength: 3000 },
-        'fr-bachelu': { x: 985, y: 845, angle: N },
-        'fr-allix': { x: 1155, y: 755, angle: N, status: 'steady', formation: 'line' },
-        'fr-donzelot': { x: 1325, y: 875, angle: N, status: 'steady', formation: 'line' },
-        'fr-marcognet': { x: 1455, y: 885, angle: N, status: 'steady', formation: 'line' },
-
-        'fr-simmer': { x: 1585, y: 1025, angle: 0.1 },
-        'fr-jeannin': { x: 1545, y: 1095, angle: 0.15 },
-        'fr-domon': { x: 1715, y: 955, angle: 0.05 },
-
-        'pr-losthin': { x: 2015, y: 875, angle: W, visible: true },
-        'pr-hiller': { x: 2055, y: 995, angle: W, visible: true },
-        'pr-ryssel': { x: 2155, y: 1085, angle: W, visible: true },
-        'pr-cav-bulow': { x: 1935, y: 925, angle: W, visible: true },
-        'pr-art-bulow': { x: 2025, y: 1045, angle: W, visible: true, firing: true },
-        'pr-blucher-hq': { x: 2105, y: 975, visible: true },
-      },
-      arrows: [
-        arrow('ar-ney-1', 'france', 'charge', 1025, 810, 1005, 710, 965, 585, 20, 'Ney’s Cavalry'),
-        arrow('ar-ney-2', 'france', 'charge', 880, 825, 870, 725, 845, 578, 19),
-        arrow('ar-ney-3', 'france', 'charge', 960, 845, 925, 755, 905, 600, 16),
-        arrow('ar-pr-1', 'prussia', 'advance', 2195, 955, 2045, 975, 1875, 1015, 18, 'Bülow IV Corps'),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 1.45 },
-        { id: 'bn-houg-2', x: 718, y: 780, intensity: 1.15 },
-      ],
-      portraitVisibility: { 'pt-blucher': true, 'pt-bulow': true, 'pt-zieten': false },
-      bursts: [
-        { kind: 'volley', x1: 805, y1: 540, x2: 855, y2: 540 },
-        { kind: 'volley', x1: 935, y1: 548, x2: 995, y2: 548 },
-        { kind: 'cannon', x1: 2025, y1: 1045, x2: 1620, y2: 1045 },
-      ],
-    },
-    {
-      id: 'kf-6',
-      timeLabel: '18:15',
-      title: 'Fall of La Haye Sainte & Plancenoit',
-      caption:
-        'Out of ammunition, the defenders of La Haye Sainte abandon the farm—exposing Wellington’s center. Meanwhile Blücher’s Prussians storm Plancenoit on Napoleon’s rear flank.',
-      duration: 6.0,
-      units: {
-        'br-lhs': { x: 1105, y: 545, status: 'wavering', strength: 90, firing: false },
-        'fr-allix': { x: 1112, y: 668, angle: N, firing: true, status: 'engaged', strength: 2200 },
-        'fr-donzelot': { x: 1215, y: 685, angle: N, firing: true, status: 'engaged', strength: 2400 },
-        'fr-milhaud': { x: 1015, y: 795, angle: N, strength: 1650, status: 'steady' },
-        'fr-kellermann': { x: 875, y: 805, angle: N, strength: 1950, status: 'steady' },
-        'fr-guard-cav': { x: 965, y: 855, angle: N, strength: 2150, status: 'steady' },
-
-        'br-cooke': { x: 825, y: 515, formation: 'line', firing: true, strength: 2500 },
-        'br-alten': { x: 975, y: 515, formation: 'line', firing: true, strength: 3900 },
-        'al-kruse': { x: 1065, y: 495, formation: 'line', firing: true, strength: 1950 },
-        'br-clinton': { x: 755, y: 505, formation: 'line', strength: 4800 },
-        'al-chasse': { x: 645, y: 498, angle: S, strength: 6100 },
-        'br-lambert': { x: 1185, y: 525, firing: true, strength: 2100 },
-
-        'fr-simmer': { x: 1585, y: 1085, angle: 0.25, firing: true, status: 'engaged', strength: 2800 },
-        'fr-jeannin': { x: 1615, y: 1145, angle: 0.2, firing: true, status: 'engaged', strength: 2200 },
-        'fr-young-guard': { x: 1565, y: 1165, angle: 0.12, firing: true, status: 'engaged', strength: 3600 },
-        'pr-losthin': { x: 1765, y: 1045, angle: SW, firing: true, status: 'engaged', strength: 6200, visible: true },
-        'pr-hiller': { x: 1715, y: 1138, angle: W, firing: true, status: 'engaged', strength: 5800, visible: true },
-        'pr-ryssel': { x: 1795, y: 1195, angle: NW, firing: true, status: 'engaged', strength: 6300, visible: true },
-        'pr-art-bulow': { x: 1915, y: 1095, angle: W, firing: true, visible: true },
-        'pr-zieten': { x: 2045, y: 585, angle: W, visible: true },
-
-        'fr-mid-guard': { x: 1115, y: 1065, angle: N },
-        'fr-old-guard': { x: 1235, y: 1125, angle: N },
-      },
-      arrows: [
-        arrow('ar-lhs', 'france', 'advance', 1145, 745, 1122, 695, 1112, 625, 16, 'La Haye Sainte'),
-        arrow('ar-pl-1', 'prussia', 'charge', 1945, 1025, 1845, 1075, 1705, 1128, 20, 'Plancenoit'),
-        arrow('ar-pl-2', 'prussia', 'advance', 1965, 1155, 1865, 1175, 1725, 1165, 17),
-        arrow('ar-yg', 'france', 'advance', 1245, 1185, 1405, 1178, 1555, 1165, 16, 'Young Guard'),
-        arrow('ar-zi', 'prussia', 'advance', 2265, 555, 2145, 575, 1985, 595, 16, 'Zieten'),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 1.1 },
-        { id: 'bn-lhs', x: 1112, y: 682, intensity: 1.1 },
-        { id: 'bn-pl', x: 1656, y: 1145, intensity: 1.35 },
-      ],
-      portraitVisibility: { 'pt-blucher': true, 'pt-bulow': true, 'pt-zieten': true },
-      flagFactions: { 'fl-lhs': 'france', 'fl-plan': 'prussia', 'fl-houg': 'britain' },
-      bursts: [
-        { kind: 'volley', x1: 1630, y1: 1115, x2: 1630, y2: 1175 },
-        { kind: 'volley', x1: 1695, y1: 1105, x2: 1695, y2: 1170 },
-        { kind: 'cannon', x1: 1915, y1: 1095, x2: 1615, y2: 1145 },
-      ],
-    },
-    {
-      id: 'kf-7',
-      timeLabel: '19:30',
-      title: 'Advance & Repulse of the Imperial Guard',
-      caption:
-        'Napoleon commits his invincible Middle Guard in a final gamble. Rising from the corn, Maitland’s British Guards shatter the attack as Zieten’s Prussians break the French right.',
-      duration: 7.0,
-      units: {
-        'fr-mid-guard': { x: 955, y: 595, angle: NW, formation: 'column', firing: true, status: 'wavering', strength: 2400 },
-        'fr-old-guard': { x: 1145, y: 985, angle: N, formation: 'square', strength: 4200 },
-        'br-cooke': { x: 875, y: 522, angle: S, formation: 'line', firing: true, status: 'engaged', strength: 2100 },
-        'br-clinton': { x: 785, y: 538, angle: S, formation: 'line', firing: true, status: 'engaged', strength: 4400 },
-        'al-chasse': { x: 695, y: 552, angle: S, formation: 'line', firing: true, strength: 5800 },
-
-        'pr-zieten': { x: 1695, y: 695, angle: SW, firing: true, status: 'engaged', strength: 8100, visible: true },
-        'br-vivian': { x: 1035, y: 575, angle: S, status: 'engaged' },
-        'br-vandeleur': { x: 1145, y: 585, angle: S, status: 'engaged' },
-        'fr-durutte': { x: 1615, y: 865, status: 'wavering', strength: 1900 },
-        'fr-marcognet': { x: 1485, y: 955, status: 'wavering', strength: 1800 },
-        'fr-donzelot': { x: 1295, y: 885, status: 'wavering', strength: 1900 },
-
-        'pr-hiller': { x: 1615, y: 1165, angle: W, firing: true, visible: true },
-        'pr-losthin': { x: 1665, y: 1075, angle: SW, firing: true, visible: true },
-        'fr-young-guard': { x: 1465, y: 1215, angle: 0.2, status: 'wavering', strength: 2100 },
-        'fr-simmer': { x: 1455, y: 1125, status: 'wavering', strength: 1700 },
-      },
-      arrows: [
-        arrow('ar-mg', 'france', 'advance', 1110, 995, 1025, 795, 948, 610, 20, 'Imperial Guard'),
-        arrow('ar-mg-r', 'france', 'retreat', 935, 615, 995, 745, 1065, 865, 14),
-        arrow('ar-zi-2', 'prussia', 'charge', 1945, 615, 1815, 655, 1665, 745, 22, 'Zieten'),
-        arrow('ar-all-adv', 'britain', 'advance', 885, 535, 915, 645, 955, 755, 18, 'General Advance'),
-        arrow('ar-pl-3', 'prussia', 'charge', 1735, 1145, 1625, 1165, 1495, 1195, 19),
-      ],
-      burnSites: [
-        { id: 'bn-houg', x: 698, y: 762, intensity: 0.8 },
-        { id: 'bn-lhs', x: 1112, y: 682, intensity: 1.0 },
-        { id: 'bn-pl', x: 1656, y: 1145, intensity: 1.65 },
-        { id: 'bn-lba', x: 1198, y: 1035, intensity: 0.75 },
-      ],
-      portraitVisibility: { 'pt-blucher': true, 'pt-bulow': true, 'pt-zieten': true },
-      flagFactions: { 'fl-lhs': 'britain', 'fl-plan': 'prussia', 'fl-houg': 'britain' },
-      bursts: [
-        { kind: 'volley', x1: 830, y1: 542, x2: 925, y2: 545 },
-        { kind: 'volley', x1: 750, y1: 562, x2: 830, y2: 560 },
-        { kind: 'volley', x1: 1655, y1: 705, x2: 1735, y2: 735 },
-        { kind: 'cannon', x1: 1915, y1: 1095, x2: 1475, y2: 1185 },
-      ],
-    },
-  ];
+  const burnSites: BurnSite[] = [{ id: 'bn-houg', x: px(698), y: px(762), intensity: 0.92 }];
 
   return {
     mapPreset: 'waterloo',
-    customMapUrl: null,
     title: 'Battle of Waterloo',
     subtitle: '18 June 1815',
     units,
@@ -658,23 +977,27 @@ export function createWaterlooScenario(): BattleScene {
     labels: [],
     burnSites,
     decals: [],
-    keyframes,
+    keyframes: [
+      {
+        id: 'kf-1',
+        timeLabel: '11:30',
+        title: 'Opening Dispositions',
+        caption:
+          'Select any battalion or division, drag-orient with right-click, or double right-click an enemy to charge. Press Space to begin the battle.',
+        duration: 5.5,
+        units: {},
+        arrows: initialArrows,
+        burnSites,
+        portraitVisibility: { 'pt-blucher': false, 'pt-bulow': false, 'pt-zieten': false },
+      },
+    ],
   };
 }
 
-export function createBlankScenario(preset: MapPresetId): BattleScene {
-  return {
-    mapPreset: preset,
-    customMapUrl: null,
-    title: preset === 'briefing' ? 'Order of Battle' : 'Custom Battlefield',
-    subtitle: '1815',
-    units: [],
-    arrows: [],
-    flags: [],
-    portraits: [],
-    labels: [],
-    burnSites: [],
-    decals: [],
-    keyframes: [],
-  };
+/**
+ * Completely separate Chronicle scenario for Waterloo (4000×2500, 16-battalion divisions
+ * rendered as tight 2×2 brigade clusters matching Epic History TV reference visuals).
+ */
+export function createWaterlooChronicleScenario(): BattleScene {
+  return buildWaterlooChronicle(createWaterlooScenario());
 }

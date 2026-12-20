@@ -1,4 +1,10 @@
-import { FACTIONS, FLAG_IMAGES, PORTRAIT_PRESETS } from '../data/factions';
+import {
+  FACTIONS,
+  FLAG_IMAGES,
+  isCavalryType,
+  isDragoonUnit,
+  PORTRAIT_PRESETS,
+} from '../data/factions';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -17,7 +23,7 @@ import {
   type UnitScale,
 } from '../types/battle';
 import type { EffectsEngine } from './effects';
-import { WATERLOO_PLACES, type TerrainCache } from './terrain';
+import { getHistoricalPlaces, type TerrainCache } from './terrain';
 
 /** Image cache for commander portraits and custom map backgrounds */
 const imageCache = new Map<string, HTMLImageElement>();
@@ -39,33 +45,65 @@ export function getCachedImage(url: string | undefined | null): HTMLImageElement
 }
 
 const SCALE_MULT: Record<UnitScale, number> = {
-  battalion: 0.72,
-  brigade: 0.88,
-  division: 1.04,
-  corps: 1.24,
+  battalion: 0.44,
+  brigade: 0.66,
+  division: 0.96,
+  corps: 1.22,
 };
 
 export function getUnitDimensions(unit: BattleUnit): { w: number; h: number } {
   const m = SCALE_MULT[unit.scale] ?? 1;
   if (unit.type === 'artillery') {
     const guns = Math.max(2, Math.min(12, unit.guns ?? 6));
-    return { w: Math.max(36, guns * 10.5) * m, h: 20 * m };
+    const drawnGuns = Math.max(2, Math.min(5, Math.round(guns / 2)));
+    return { w: Math.max(64, drawnGuns * 26) * m, h: 24 * m };
   }
   if (unit.type === 'hq') {
-    return { w: 28 * m, h: 28 * m };
+    return { w: unit.scale === 'battalion' ? 18 : 28 * m, h: unit.scale === 'battalion' ? 18 : 28 * m };
   }
   if (unit.type === 'skirmisher') {
-    return { w: 58 * m, h: 13 * m };
+    return { w: unit.scale === 'battalion' ? 24 : 58 * m, h: unit.scale === 'battalion' ? 5.5 : 13 * m };
   }
   if (unit.formation === 'square') {
-    const s = 38 * m;
+    const s = unit.scale === 'battalion' ? 16 : 38 * m;
     return { w: s, h: s };
+  }
+  if (unit.scale === 'battalion') {
+    if (unit.lineRatio !== undefined && !isCavalryType(unit.type)) {
+      const lr = Math.max(0, Math.min(1, unit.lineRatio));
+      return {
+        w: 15 + (28 - 15) * lr,
+        h: 19 + (9.5 - 19) * lr,
+      };
+    }
+    if (unit.formation === 'extended' && !isCavalryType(unit.type)) {
+      // Split extended thin line: wider, thinner 2-sub-block battalion line
+      return { w: 46, h: 5.5 };
+    }
+    if (unit.formation === 'column') {
+      return { w: 15, h: 19 };
+    }
+    // Sleek Epic History TV battalion blocks matching user reference screenshots
+    if (isCavalryType(unit.type)) {
+      return { w: 25, h: 9 };
+    }
+    return { w: 28, h: 9.5 };
+  }
+  if (unit.lineRatio !== undefined && !isCavalryType(unit.type)) {
+    const lr = Math.max(0, Math.min(1, unit.lineRatio));
+    return {
+      w: (34 + (66 - 34) * lr) * m,
+      h: (42 + (22 - 42) * lr) * m,
+    };
+  }
+  if (unit.formation === 'extended' && !isCavalryType(unit.type)) {
+    return { w: 100 * m, h: 12 * m };
   }
   if (unit.formation === 'column') {
     return { w: 34 * m, h: 42 * m };
   }
   // Classic Epic History TV sleek wide horizontal block (ratio ~ 3 : 1.05)
-  if (unit.type === 'cavalry') {
+  if (isCavalryType(unit.type)) {
     return { w: 60 * m, h: 22 * m };
   }
   return { w: 66 * m, h: 22 * m };
@@ -125,7 +163,7 @@ function drawFactionBlock(
   w: number,
   h: number,
   factionId: FactionId,
-  diagonalSplit: boolean,
+  cavalryType: 'light_cavalry' | 'cavalry' | 'heavy_cavalry' | 'lancers' | null,
   goldTrim: boolean
 ): void {
   const f = FACTIONS[factionId];
@@ -142,20 +180,72 @@ function drawFactionBlock(
   ctx.fillStyle = grad;
   ctx.fillRect(-hw, -hh, w, h);
 
-  if (diagonalSplit) {
-    // Cavalry: exact upper-left solid glossy white triangle (bottom-left to top-right diagonal)
+  if (cavalryType) {
+    // Cavalry: upper-left triangle (grey = light, white = medium, black = heavy, white + 2 lances = lancers)
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(-hw, -hh);
     ctx.lineTo(hw, -hh);
     ctx.lineTo(-hw, hh);
     ctx.closePath();
-    const wGrad = ctx.createLinearGradient(0, -hh, 0, hh);
-    wGrad.addColorStop(0, '#ffffff');
-    wGrad.addColorStop(0.55, '#eef0f4');
-    wGrad.addColorStop(1, '#cfd5df');
-    ctx.fillStyle = wGrad;
+    const tGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+    if (cavalryType === 'light_cavalry') {
+      tGrad.addColorStop(0, '#b5bcc7');
+      tGrad.addColorStop(0.55, '#8a929e');
+      tGrad.addColorStop(1, '#636a75');
+    } else if (cavalryType === 'heavy_cavalry') {
+      tGrad.addColorStop(0, '#363b45');
+      tGrad.addColorStop(0.55, '#191c22');
+      tGrad.addColorStop(1, '#08090c');
+    } else {
+      tGrad.addColorStop(0, '#ffffff');
+      tGrad.addColorStop(0.55, '#eef0f4');
+      tGrad.addColorStop(1, '#cfd5df');
+    }
+    ctx.fillStyle = tGrad;
     ctx.fill();
+
+    if (cavalryType === 'lancers') {
+      ctx.clip();
+      const lances: Array<[number, number, number, number]> = [
+        [-hw + w * 0.11, -hh + h * 0.68, -hw + w * 0.34, -hh + h * 0.14],
+        [-hw + w * 0.24, -hh + h * 0.56, -hw + w * 0.47, -hh + h * 0.09],
+      ];
+      for (const [x1, y1, x2, y2] of lances) {
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        const ux = Math.cos(ang);
+        const uy = Math.sin(ang);
+        const px = -uy;
+        const py = ux;
+
+        // Slender lance shaft
+        ctx.strokeStyle = '#1b1814';
+        ctx.lineWidth = Math.max(1.05, Math.min(1.45, h * 0.075));
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Sharp steel lance point
+        ctx.fillStyle = '#2c323d';
+        ctx.beginPath();
+        ctx.moveTo(x2 + ux * 2.5, y2 + uy * 2.5);
+        ctx.lineTo(x2 - ux * 1.1 + px * 1.35, y2 - uy * 1.1 + py * 1.35);
+        ctx.lineTo(x2 - ux * 1.1 - px * 1.35, y2 - uy * 1.1 - py * 1.35);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tiny lance pennon flag right below the tip
+        ctx.fillStyle = '#b91f28';
+        ctx.beginPath();
+        ctx.moveTo(x2 - ux * 1.3, y2 - uy * 1.3);
+        ctx.lineTo(x2 - ux * 4.4 + px * 2.1, y2 - uy * 4.4 + py * 2.1);
+        ctx.lineTo(x2 - ux * 3.4, y2 - uy * 3.4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -190,30 +280,132 @@ function drawFactionBlock(
   }
 }
 
+/** Deterministic crack fractures & crimson blood stains across damaged unit blocks */
+function drawBlockDamageOverlay(
+  ctx: CanvasRenderingContext2D,
+  unit: BattleUnit,
+  w: number,
+  h: number
+): void {
+  if (unit.maxStrength <= 0 || unit.strength >= unit.maxStrength * 0.92) return;
+  const dmg = Math.max(0, Math.min(1, 1 - unit.strength / unit.maxStrength));
+  if (dmg < 0.08) return;
+
+  let seed = 0;
+  for (let i = 0; i < unit.id.length; i++) {
+    seed = ((seed << 5) - seed + unit.id.charCodeAt(i)) | 0;
+  }
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    return ((seed >>> 0) % 10000) / 10000;
+  };
+
+  const hw = w / 2;
+  const hh = h / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-hw + 0.5, -hh + 0.5, w - 1, h - 1);
+  ctx.clip();
+
+  // Dark soaked crimson blood stains scaling with casualties
+  const bloodCount = Math.min(7, Math.max(1, Math.floor(dmg * 7.5)));
+  for (let i = 0; i < bloodCount; i++) {
+    const bx = (rand() - 0.5) * w * 0.92;
+    const by = (rand() - 0.5) * h * 0.85;
+    const br = Math.max(1.8, Math.min(w, h) * (0.22 + dmg * 0.32) * (0.7 + rand() * 0.6));
+    const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+    bg.addColorStop(0, `rgba(116, 10, 14, ${0.65 + dmg * 0.25})`);
+    bg.addColorStop(0.55, `rgba(148, 16, 20, ${0.42 + dmg * 0.22})`);
+    bg.addColorStop(1, 'rgba(92, 8, 12, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Jagged fracture cracks radiating across block surface
+  const crackCount = Math.min(5, Math.max(1, Math.floor(dmg * 5.2)));
+  ctx.strokeStyle = `rgba(14, 10, 8, ${0.62 + dmg * 0.32})`;
+  ctx.lineWidth = Math.max(0.65, Math.min(1.3, h * 0.095));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 0; i < crackCount; i++) {
+    let cx = (rand() - 0.5) * w * 0.8;
+    let cy = i % 2 === 0 ? -hh : hh;
+    const dirY = i % 2 === 0 ? 1 : -1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const segs = 2 + Math.floor(rand() * 2);
+    for (let s = 0; s < segs; s++) {
+      cx += (rand() - 0.5) * w * 0.24;
+      cy += dirY * (h * (0.26 + dmg * 0.22) * (0.7 + rand() * 0.5));
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+
+    // Fine fracture highlight rim on severe damage
+    if (dmg > 0.36) {
+      ctx.strokeStyle = 'rgba(255, 224, 210, 0.22)';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(14, 10, 8, ${0.62 + dmg * 0.32})`;
+      ctx.lineWidth = Math.max(0.65, Math.min(1.3, h * 0.095));
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawUnit(
   ctx: CanvasRenderingContext2D,
   unit: BattleUnit,
   selected: boolean,
   time: number,
   showLabel: boolean,
+  allUnits?: BattleUnit[],
   ghost = false
 ): void {
   if (unit.visible === false && !ghost) return;
-  if (unit.status === 'destroyed' && !selected && !ghost) return;
+  const fade = ghost ? 1 : (unit.fadeOpacity ?? (unit.strength <= 0 ? 0 : 1));
+  if (fade <= 0.01 && !selected && !ghost) return;
 
   const f = FACTIONS[unit.faction];
   const { w, h } = getUnitDimensions(unit);
   const hw = w / 2;
   const hh = h / 2;
 
+  let alpha = ghost ? 0.58 : fade;
+  if (unit.strength <= 0 && selected && !ghost) alpha = Math.max(0.28, fade);
+  else if (unit.status === 'routing') alpha *= 0.62 + 0.18 * Math.sin(time * 9);
+  else if (unit.status === 'wavering') alpha *= 0.84 + 0.1 * Math.sin(time * 5);
+
+  // Subtle Epic History TV segmented march wake behind moving Chronicle units
+  if (!ghost && unit.marchTrail && unit.marchTrail.length >= 2 && alpha > 0.12) {
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.42;
+    ctx.strokeStyle =
+      f.coalition === 'french'
+        ? 'rgba(154, 184, 248, 0.52)'
+        : unit.faction === 'prussia'
+          ? 'rgba(198, 206, 222, 0.48)'
+          : 'rgba(248, 241, 220, 0.58)';
+    ctx.lineWidth = Math.max(8, Math.min(20, w * 0.44));
+    ctx.setLineDash([4.5, 5.5]);
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(unit.marchTrail[0].x, unit.marchTrail[0].y);
+    for (let i = 1; i < unit.marchTrail.length; i++) {
+      ctx.lineTo(unit.marchTrail[i].x, unit.marchTrail[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.save();
   ctx.translate(unit.x, unit.y);
-
-  let alpha = ghost ? 0.58 : 1;
-  if (unit.status === 'destroyed') alpha *= 0.28;
-  else if (unit.status === 'routing') alpha *= 0.58 + 0.18 * Math.sin(time * 9);
-  else if (unit.status === 'wavering') alpha *= 0.84 + 0.1 * Math.sin(time * 5);
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
   // March order line (drawn in world orientation before rotating)
   if (
@@ -243,38 +435,116 @@ function drawUnit(
     }
   }
 
+  // Attack target line when selected
+  if (!ghost && selected && unit.targetUnitId && allUnits) {
+    const tgt = allUnits.find((item) => item.id === unit.targetUnitId);
+    if (tgt && tgt.visible !== false) {
+      const dx = tgt.x - unit.x;
+      const dy = tgt.y - unit.y;
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(224, 78, 72, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(224, 78, 72, 0.92)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // Rotate so local -Y points in facing direction `unit.angle`
   ctx.save();
   ctx.rotate(unit.angle + Math.PI / 2);
 
-  // Drop shadow
+  // Crisp fast drop shadow (offset rect avoids slow Gaussian blur over hundreds of battalion blocks)
+  const isBat = unit.scale === 'battalion';
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-  ctx.shadowBlur = 7;
-  ctx.shadowOffsetX = 2.5;
-  ctx.shadowOffsetY = 3.5;
+  if (isBat && unit.type !== 'artillery') {
+    if (unit.formation !== 'square' && unit.type !== 'skirmisher') {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.fillRect(-hw + 1.4, -hh + 1.8, w, h);
+    }
+  } else {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetX = 2.5;
+    ctx.shadowOffsetY = 3.5;
+  }
 
   if (unit.type === 'artillery') {
-    // Row of distinct miniature top-down cannons (as in the reference image!)
+    // Distinct spaced-out top-down Napoleonic cannons (central shaded barrel, flanking wheels, carriage trail)
     const guns = Math.max(2, Math.min(12, unit.guns ?? 6));
-    const spacing = w / guns;
-    for (let i = 0; i < guns; i++) {
+    const drawnGuns = Math.max(2, Math.min(5, Math.round(guns / 2)));
+    const spacing = w / drawnGuns;
+    const cs = Math.max(0.84, Math.min(1.18, SCALE_MULT[unit.scale] * 1.15));
+    const recoilY =
+      (unit.flashTimer ?? 0) > 0
+        ? Math.sin(Math.min(1, unit.flashTimer ?? 0) * Math.PI * 0.5) * 3.1
+        : 0;
+
+    for (let i = 0; i < drawnGuns; i++) {
       const gx = -hw + spacing * (i + 0.5);
-      // Wheels (faction colored)
-      ctx.fillStyle = f.colorLight;
+      ctx.save();
+      ctx.translate(gx, recoilY);
+      ctx.scale(cs, cs);
+
+      // Axle crossbar
+      ctx.fillStyle = f.colorBorder;
+      ctx.fillRect(-4.6, -0.4, 9.2, 1.8);
+
+      // Flanking carriage wheels (tall shaded vertical wheels matching reference)
+      const wheelGrad = ctx.createLinearGradient(0, -4.4, 0, 5.4);
+      wheelGrad.addColorStop(0, f.colorHighlight);
+      wheelGrad.addColorStop(0.5, f.colorLight);
+      wheelGrad.addColorStop(1, f.colorBorder);
+      ctx.fillStyle = wheelGrad;
+      ctx.strokeStyle = f.colorBorder;
+      ctx.lineWidth = 0.9;
+
+      ctx.fillRect(-5.0, -4.0, 2.3, 9.0);
+      ctx.strokeRect(-5.0, -4.0, 2.3, 9.0);
+      ctx.fillRect(2.7, -4.0, 2.3, 9.0);
+      ctx.strokeRect(2.7, -4.0, 2.3, 9.0);
+
+      // Carriage trail extending rearward (+Y)
+      ctx.fillStyle = f.colorDark;
+      ctx.fillRect(-1.35, 3.2, 2.7, 5.2);
       ctx.strokeStyle = f.colorBorder;
       ctx.lineWidth = 0.8;
-      ctx.fillRect(gx - 3.6, -2.5, 2.2, 6.2);
-      ctx.fillRect(gx + 1.4, -2.5, 2.2, 6.2);
-      // Barrel & carriage trail pointing toward -Y
-      ctx.fillStyle = '#181a1f';
-      ctx.fillRect(gx - 1.35, -8.5, 2.7, 13.5);
-      // Brass/steel highlight tip
-      ctx.fillStyle = f.trimColor;
-      ctx.fillRect(gx - 1.1, -8.5, 2.2, 2.2);
-      // Trail spade
-      ctx.fillStyle = f.colorDark;
-      ctx.fillRect(gx - 1.1, 4.2, 2.2, 4.2);
+      ctx.strokeRect(-1.35, 3.2, 2.7, 5.2);
+
+      // Central tapered cannon barrel pointing toward -Y with cylindrical sheen
+      const barrelGrad = ctx.createLinearGradient(-2.0, 0, 2.0, 0);
+      barrelGrad.addColorStop(0, f.colorBorder);
+      barrelGrad.addColorStop(0.32, f.colorLight);
+      barrelGrad.addColorStop(0.52, f.colorHighlight);
+      barrelGrad.addColorStop(0.75, f.colorDark);
+      barrelGrad.addColorStop(1, f.colorBorder);
+      ctx.fillStyle = barrelGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(-1.45, -10.5); // flat muzzle left
+      ctx.lineTo(1.45, -10.5);  // flat muzzle right
+      ctx.lineTo(1.95, 3.4);    // wider breech right
+      ctx.lineTo(-1.95, 3.4);   // wider breech left
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = f.colorBorder;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      // Subtle muzzle rim highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(-1.3, -10.4, 2.6, 1.1);
+
+      ctx.restore();
     }
   } else if (unit.type === 'skirmisher') {
     const segs = 4;
@@ -283,11 +553,11 @@ function drawUnit(
     for (let i = 0; i < segs; i++) {
       ctx.save();
       ctx.translate(-hw + i * (sw + gap) + sw / 2, 0);
-      drawFactionBlock(ctx, sw, h, unit.faction, false, false);
+      drawFactionBlock(ctx, sw, h, unit.faction, null, false);
       ctx.restore();
     }
   } else if (unit.type === 'hq') {
-    drawFactionBlock(ctx, w, h, unit.faction, false, true);
+    drawFactionBlock(ctx, w, h, unit.faction, null, true);
     // Crisp 5-point brass commander star in center
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = f.trimColor;
@@ -307,31 +577,57 @@ function drawUnit(
     const wall = Math.max(7, w * 0.24);
     ctx.save();
     ctx.translate(0, -hh + wall / 2);
-    drawFactionBlock(ctx, w, wall, unit.faction, false, unit.type === 'guard');
+    drawFactionBlock(ctx, w, wall, unit.faction, null, unit.type === 'guard');
     ctx.restore();
     ctx.save();
     ctx.translate(0, hh - wall / 2);
-    drawFactionBlock(ctx, w, wall, unit.faction, false, unit.type === 'guard');
+    drawFactionBlock(ctx, w, wall, unit.faction, null, unit.type === 'guard');
     ctx.restore();
     ctx.save();
     ctx.translate(-hw + wall / 2, 0);
-    drawFactionBlock(ctx, wall, h - wall * 2 + 2, unit.faction, false, unit.type === 'guard');
+    drawFactionBlock(ctx, wall, h - wall * 2 + 2, unit.faction, null, unit.type === 'guard');
     ctx.restore();
     ctx.save();
     ctx.translate(hw - wall / 2, 0);
-    drawFactionBlock(ctx, wall, h - wall * 2 + 2, unit.faction, false, unit.type === 'guard');
+    drawFactionBlock(ctx, wall, h - wall * 2 + 2, unit.faction, null, unit.type === 'guard');
     ctx.restore();
     // Subtle translucent interior patch
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = 'rgba(20, 18, 14, 0.24)';
     ctx.fillRect(-hw + wall, -hh + wall, w - wall * 2, h - wall * 2);
+  } else if (unit.formation === 'extended' && !isCavalryType(unit.type)) {
+    // Split extended thin line: 2 crisp side-by-side thinner sub-blocks with subtle center gap
+    const gap = Math.max(1.8, Math.min(3.5, w * 0.04));
+    const subW = (w - gap) / 2;
+    ctx.save();
+    ctx.translate(-(subW + gap) / 2, 0);
+    drawFactionBlock(ctx, subW, h, unit.faction, null, unit.type === 'guard');
+    ctx.restore();
+    ctx.save();
+    ctx.translate((subW + gap) / 2, 0);
+    drawFactionBlock(ctx, subW, h, unit.faction, null, unit.type === 'guard');
+    ctx.restore();
+    if (unit.type === 'guard') {
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = f.trimColor;
+      ctx.beginPath();
+      ctx.moveTo(0, -2.5);
+      ctx.lineTo(2.5, 0);
+      ctx.lineTo(0, 2.5);
+      ctx.lineTo(-2.5, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
   } else {
+    const cavVariant = isCavalryType(unit.type)
+      ? (unit.type as 'light_cavalry' | 'cavalry' | 'heavy_cavalry' | 'lancers')
+      : null;
     drawFactionBlock(
       ctx,
       w,
       h,
       unit.faction,
-      unit.type === 'cavalry',
+      cavVariant,
       unit.type === 'guard'
     );
     // Guard subtle centered brass diamond emblem
@@ -349,13 +645,20 @@ function drawUnit(
   }
   ctx.restore();
 
+  // Battle damage cracks & blood splatters directly on block (replaces strength bar)
+  if (!ghost && unit.type !== 'artillery' && unit.type !== 'hq') {
+    drawBlockDamageOverlay(ctx, unit, w, h);
+  }
+
   // Subtle tiny facing chevron notch on front edge (-Y)
   if (unit.type !== 'artillery' && unit.type !== 'hq') {
+    const chW = isBat ? 2.2 : 3.5;
+    const chH = isBat ? 1.8 : 2.6;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
-    ctx.moveTo(-3.5, -hh + 0.5);
-    ctx.lineTo(3.5, -hh + 0.5);
-    ctx.lineTo(0, -hh - 2.6);
+    ctx.moveTo(-chW, -hh + 0.4);
+    ctx.lineTo(chW, -hh + 0.4);
+    ctx.lineTo(0, -hh - chH);
     ctx.closePath();
     ctx.fill();
   }
@@ -364,13 +667,6 @@ function drawUnit(
   if ((unit.flashTimer ?? 0) > 0) {
     ctx.fillStyle = `rgba(255, 232, 156, ${Math.min(0.85, unit.flashTimer ?? 0)})`;
     ctx.fillRect(-hw, -hh - 2, w, 4);
-  }
-
-  // Engaged subtle warm rim glow
-  if (unit.status === 'engaged' && !ghost) {
-    ctx.strokeStyle = `rgba(255, 198, 102, ${0.42 + 0.28 * Math.sin(time * 7)})`;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-hw - 2, -hh - 2, w + 4, h + 4);
   }
 
   // Selection outline & rotation handle stem
@@ -395,25 +691,43 @@ function drawUnit(
 
   ctx.restore(); // end rotation
 
-  // Thin strength bar ONLY when unit has taken casualties
-  if (!ghost && unit.maxStrength > 0 && unit.strength < unit.maxStrength * 0.96 && unit.status !== 'destroyed') {
-    const ratio = Math.max(0, Math.min(1, unit.strength / unit.maxStrength));
-    const bw = Math.max(28, Math.min(54, w * 0.85));
-    const by = Math.max(w, h) * 0.34 + 9;
-    ctx.fillStyle = 'rgba(10, 11, 14, 0.78)';
-    ctx.fillRect(-bw / 2, by, bw, 3.6);
-    ctx.fillStyle = ratio > 0.55 ? '#d8c28c' : ratio > 0.28 ? '#e08b2d' : '#c9342d';
-    ctx.fillRect(-bw / 2 + 0.5, by + 0.5, (bw - 1) * ratio, 2.6);
+  // Queued facing arrow indicator while paused
+  if (!ghost && unit.queuedAngle !== null && unit.queuedAngle !== undefined) {
+    ctx.save();
+    ctx.rotate(unit.queuedAngle);
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = '#dfc07b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(36, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#dfc07b';
+    ctx.beginPath();
+    ctx.moveTo(42, 0);
+    ctx.lineTo(33, -4.5);
+    ctx.lineTo(33, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
-  // Crisp serif documentary unit caption (always upright for readability)
-  if (showLabel && unit.name && !ghost) {
+  // Crisp serif documentary unit caption (never on artillery, brigades, or battalions)
+  if (
+    showLabel &&
+    unit.name &&
+    !ghost &&
+    unit.type !== 'artillery' &&
+    unit.scale !== 'brigade' &&
+    unit.scale !== 'battalion'
+  ) {
     const offset = Math.abs(Math.sin(unit.angle + Math.PI / 2)) * hw + Math.abs(Math.cos(unit.angle + Math.PI / 2)) * hh;
-    const ly = offset + (unit.strength < unit.maxStrength * 0.96 ? 19 : 13);
-    ctx.font = `600 11.5px "Source Serif 4", Georgia, serif`;
+    const ly = offset + 9;
+    ctx.font = `600 9.5px "Source Serif 4", Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 2.8;
     ctx.strokeStyle = 'rgba(8, 10, 12, 0.84)';
     ctx.lineJoin = 'round';
     ctx.strokeText(unit.name, 0, ly);
@@ -481,6 +795,18 @@ function drawArrow(
   const strokeColor = ar.style === 'bombardment' ? '#d89b3c' : f.arrowColor;
   const edgeColor = ar.style === 'bombardment' ? '#4a2b08' : f.colorBorder;
 
+  // Directional gradient sheen matching Epic History TV sweeping tactical arrows
+  const tailPt = pts[0];
+  const arrowGrad = ctx.createLinearGradient(tailPt.x, tailPt.y, tip.x, tip.y);
+  if (ar.luminous && ar.style !== 'retreat') {
+    arrowGrad.addColorStop(0, 'rgba(229, 198, 108, 0.78)');
+    arrowGrad.addColorStop(0.55, 'rgba(248, 229, 146, 0.92)');
+    arrowGrad.addColorStop(1, '#fff8d4');
+  } else {
+    arrowGrad.addColorStop(0, strokeColor);
+    arrowGrad.addColorStop(1, ar.style === 'bombardment' ? '#f3c16a' : f.colorHighlight);
+  }
+
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i <= shaftEndIdx; i++) {
@@ -494,27 +820,27 @@ function drawArrow(
   }
 
   // Soft shadow & dark outline
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 2;
-  ctx.strokeStyle = edgeColor;
-  ctx.lineWidth = ar.width + 2.8;
+  ctx.shadowColor = ar.luminous ? 'rgba(255, 240, 175, 0.35)' : 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = ar.luminous ? 12 : 6;
+  ctx.shadowOffsetY = ar.luminous ? 0 : 2;
+  ctx.strokeStyle = ar.luminous ? 'rgba(42, 34, 16, 0.75)' : edgeColor;
+  ctx.lineWidth = ar.width + (ar.luminous ? 2.2 : 2.8);
   ctx.stroke();
 
   // Main ribbon fill
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = strokeColor;
+  ctx.strokeStyle = ar.style === 'advance' || ar.style === 'charge' || ar.luminous ? arrowGrad : strokeColor;
   ctx.lineWidth = ar.width;
   ctx.stroke();
 
-  // Animated bright pulse chevrons along charge arrows
+  // Animated bright pulse chevrons along charge/advance arrows
   if (ar.style === 'charge' || ar.style === 'advance') {
     ctx.setLineDash([8, 22]);
     ctx.lineDashOffset = -time * (ar.style === 'charge' ? 54 : 26);
     ctx.strokeStyle =
       ar.style === 'charge'
-        ? 'rgba(255, 240, 198, 0.45)'
-        : 'rgba(255, 255, 255, 0.22)';
+        ? 'rgba(255, 248, 214, 0.48)'
+        : 'rgba(255, 255, 255, 0.25)';
     ctx.lineWidth = ar.width * 0.36;
     ctx.stroke();
   }
@@ -530,10 +856,10 @@ function drawArrow(
   ctx.lineTo(-headLen * 0.74, 0);
   ctx.lineTo(-headLen, headHalf);
   ctx.closePath();
-  ctx.fillStyle = strokeColor;
+  ctx.fillStyle = ar.luminous ? '#fff7d2' : (ar.style === 'advance' || ar.style === 'charge' ? f.colorHighlight : strokeColor);
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = edgeColor;
+  ctx.strokeStyle = ar.luminous ? 'rgba(42, 34, 16, 0.75)' : edgeColor;
   ctx.stroke();
   ctx.restore();
 
@@ -593,10 +919,8 @@ function drawFlag(
   const s = flag.scale || 1;
   const isPennant = flag.style === 'pennant';
   const poleH = (isPennant ? 38 : 54) * s;
-  const fw = (isPennant ? 30 : 44) * s;
+  const fw = (isPennant ? 32 : 46) * s;
   const fh = (isPennant ? 19 : 28) * s;
-  const wave = Math.sin(time * 3.5 + flag.x * 0.03) * 1.9 * s;
-  const wave2 = Math.cos(time * 4.1 + flag.y * 0.02) * 1.6 * s;
 
   ctx.save();
   ctx.translate(flag.x, flag.y);
@@ -608,7 +932,10 @@ function drawFlag(
   ctx.fill();
 
   const headerH = flag.label ? 12.5 * s : 0;
-  const topY = -poleH + 2 * s;
+  const raisedTopY = -poleH + 2 * s;
+  const loweredTopY = -fh - 3 * s;
+  const raise = Math.max(0, Math.min(1, flag.raiseProgress ?? 1));
+  const topY = loweredTopY + (raisedTopY - loweredTopY) * raise;
   const totalPoleH = poleH + headerH;
 
   // Metallic / timber pole
@@ -638,11 +965,11 @@ function drawFlag(
   }
   ctx.fill();
 
-  // Epic History TV crisp silver-white label bar directly above the flag
+  // Epic History TV crisp silver-white label bar directly above the pole
   if (flag.label) {
     const barW = Math.max(fw + 4 * s, (flag.label.length * 5.6 + 10) * s);
     const barX = -barW * 0.12;
-    const barY = topY - headerH - 2 * s;
+    const barY = raisedTopY - headerH - 2 * s;
     const f = FACTIONS[flag.faction];
 
     ctx.save();
@@ -656,7 +983,6 @@ function drawFlag(
     ctx.fillRect(barX, barY, barW, headerH);
     ctx.restore();
 
-    // Thin faction accent along bottom edge of label plate
     ctx.fillStyle = f.colorLight;
     ctx.fillRect(barX, barY + headerH - 1.8 * s, barW, 1.8 * s);
 
@@ -671,106 +997,130 @@ function drawFlag(
     ctx.fillText(flag.label.toUpperCase(), barX + barW / 2, barY + headerH * 0.46, barW - 4);
   }
 
-  // Waving rectangular banner path (centered/hanging cleanly from pole)
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(1, topY);
-  if (isPennant) {
-    ctx.quadraticCurveTo(fw * 0.5, topY + wave, fw, topY + fh * 0.5 + wave2);
-    ctx.quadraticCurveTo(fw * 0.5, topY + fh + wave, 1, topY + fh);
-  } else {
-    ctx.quadraticCurveTo(fw * 0.48, topY + wave, fw, topY + wave2);
-    ctx.lineTo(fw, topY + fh + wave2);
-    ctx.quadraticCurveTo(fw * 0.48, topY + fh + wave, 1, topY + fh);
-  }
-  ctx.closePath();
-
-  ctx.save();
-  ctx.clip();
-
+  // Multi-strip traveling sine wave animation for genuinely rippling cloth
+  const strips = 18;
   const flagImg = getCachedImage(FLAG_IMAGES[flag.faction]);
-  if (flagImg) {
-    ctx.drawImage(flagImg, 0, topY - 2 * s, fw + 1, fh + 4 * s);
-  } else if (flag.faction === 'allied') {
-    // Netherlands accurate horizontal red-white-blue tricolor
-    ctx.fillStyle = '#ae1c28';
-    ctx.fillRect(0, topY - 6, fw + 2, fh * 0.34 + 6);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, topY + fh * 0.33, fw + 2, fh * 0.34);
-    ctx.fillStyle = '#21468b';
-    ctx.fillRect(0, topY + fh * 0.67, fw + 2, fh * 0.4 + 6);
-  } else if (flag.faction === 'brunswick') {
-    ctx.fillStyle = '#0028c8';
-    ctx.fillRect(0, topY - 6, fw + 2, fh * 0.5 + 6);
-    ctx.fillStyle = '#ffd100';
-    ctx.fillRect(0, topY + fh * 0.5, fw + 2, fh * 0.55 + 6);
-  } else if (flag.faction === 'austria') {
-    ctx.fillStyle = '#161618';
-    ctx.fillRect(0, topY - 6, fw + 2, fh * 0.52 + 6);
-    ctx.fillStyle = '#e2b93b';
-    ctx.fillRect(0, topY + fh * 0.5, fw + 2, fh * 0.55 + 6);
-  } else if (flag.faction === 'russia') {
-    ctx.fillStyle = '#f3f1ea';
-    ctx.fillRect(0, topY - 6, fw + 2, fh * 0.34 + 6);
-    ctx.fillStyle = '#1c40a8';
-    ctx.fillRect(0, topY + fh * 0.33, fw + 2, fh * 0.34);
-    ctx.fillStyle = '#c42026';
-    ctx.fillRect(0, topY + fh * 0.67, fw + 2, fh * 0.4 + 6);
-  } else if (flag.faction === 'france') {
-    ctx.fillStyle = '#002395';
-    ctx.fillRect(0, topY - 8, fw * 0.34, fh + 16);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(fw * 0.34, topY - 8, fw * 0.33, fh + 16);
-    ctx.fillStyle = '#ed2939';
-    ctx.fillRect(fw * 0.67, topY - 8, fw * 0.36, fh + 16);
-  } else if (flag.faction === 'britain') {
-    ctx.fillStyle = '#012169';
-    ctx.fillRect(0, topY - 8, fw + 2, fh + 16);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = fh * 0.22;
-    ctx.beginPath();
-    ctx.moveTo(0, topY);
-    ctx.lineTo(fw, topY + fh);
-    ctx.moveTo(fw, topY);
-    ctx.lineTo(0, topY + fh);
-    ctx.stroke();
-    ctx.strokeStyle = '#c8102e';
-    ctx.lineWidth = fh * 0.1;
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = fh * 0.32;
-    ctx.beginPath();
-    ctx.moveTo(fw * 0.5, topY - 6);
-    ctx.lineTo(fw * 0.5, topY + fh + 6);
-    ctx.moveTo(0, topY + fh * 0.5);
-    ctx.lineTo(fw, topY + fh * 0.5);
-    ctx.stroke();
-    ctx.strokeStyle = '#c8102e';
-    ctx.lineWidth = fh * 0.18;
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, topY - 6, fw + 2, fh + 12);
-    ctx.fillStyle = '#12151a';
-    ctx.beginPath();
-    ctx.arc(fw * 0.5, topY + fh * 0.5, fh * 0.25, 0, Math.PI * 2);
-    ctx.fill();
+  const seedPhase = flag.x * 0.027 + flag.y * 0.019;
+
+  const sampleWave = (u: number) => {
+    const phase = time * 5.6 - u * 4.9 + seedPhase;
+    const waveScale = 0.25 + 0.75 * raise;
+    const amp = (isPennant ? 3.8 : 4.6) * s * Math.pow(u, 0.82) * waveScale;
+    const dy = Math.sin(phase) * amp;
+    const shade = Math.cos(phase) * 0.22 * u;
+    const hFactor = isPennant ? 1 - u * 0.86 : 1;
+    return { dy, shade, hFactor };
+  };
+
+  const ptsTop: Array<{ x: number; y: number }> = [];
+  const ptsBot: Array<{ x: number; y: number }> = [];
+
+  for (let i = 0; i <= strips; i++) {
+    const u = i / strips;
+    const { dy, hFactor } = sampleWave(u);
+    const centerY = topY + fh * 0.5 + dy;
+    const halfH = (fh * hFactor) / 2;
+    const px = 1 + u * fw;
+    ptsTop.push({ x: px, y: centerY - halfH });
+    ptsBot.push({ x: px, y: centerY + halfH });
   }
 
-  // Subtle cloth ripple shading
-  const shade = ctx.createLinearGradient(0, topY, fw, topY);
-  shade.addColorStop(0, 'rgba(0,0,0,0.2)');
-  shade.addColorStop(0.32, 'rgba(255,255,255,0.12)');
-  shade.addColorStop(0.68, 'rgba(0,0,0,0.14)');
-  shade.addColorStop(1, 'rgba(255,255,255,0.06)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, topY - 8, fw + 2, fh + 16);
-  ctx.restore();
+  const paintFlatStripColor = (uMid: number, x0: number, y0: number, sw: number, sh: number) => {
+    if (flag.faction === 'allied') {
+      ctx.fillStyle = '#ae1c28';
+      ctx.fillRect(x0, y0, sw, sh * 0.34);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x0, y0 + sh * 0.33, sw, sh * 0.34);
+      ctx.fillStyle = '#21468b';
+      ctx.fillRect(x0, y0 + sh * 0.66, sw, sh * 0.35);
+    } else if (flag.faction === 'brunswick') {
+      ctx.fillStyle = '#0047ab';
+      ctx.fillRect(x0, y0, sw, sh * 0.52);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x0, y0 + sh * 0.5, sw, sh * 0.52);
+    } else if (flag.faction === 'austria') {
+      ctx.fillStyle = '#161618';
+      ctx.fillRect(x0, y0, sw, sh * 0.52);
+      ctx.fillStyle = '#e2b93b';
+      ctx.fillRect(x0, y0 + sh * 0.5, sw, sh * 0.52);
+    } else if (flag.faction === 'russia') {
+      ctx.fillStyle = '#f3f1ea';
+      ctx.fillRect(x0, y0, sw, sh * 0.34);
+      ctx.fillStyle = '#1c40a8';
+      ctx.fillRect(x0, y0 + sh * 0.33, sw, sh * 0.34);
+      ctx.fillStyle = '#c42026';
+      ctx.fillRect(x0, y0 + sh * 0.66, sw, sh * 0.35);
+    } else if (flag.faction === 'france') {
+      ctx.fillStyle = uMid < 0.333 ? '#002395' : uMid < 0.667 ? '#ffffff' : '#ed2939';
+      ctx.fillRect(x0, y0, sw, sh);
+    } else {
+      ctx.fillStyle = FACTIONS[flag.faction].colorLight;
+      ctx.fillRect(x0, y0, sw, sh);
+    }
+  };
 
+  for (let i = 0; i < strips; i++) {
+    const u0 = i / strips;
+    const u1 = (i + 1) / strips;
+    const uMid = (u0 + u1) / 2;
+    const { shade } = sampleWave(uMid);
+    const tl = ptsTop[i];
+    const tr = ptsTop[i + 1];
+    const br = ptsBot[i + 1];
+    const bl = ptsBot[i];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(tl.x - 0.3, tl.y);
+    ctx.lineTo(tr.x + 0.3, tr.y);
+    ctx.lineTo(br.x + 0.3, br.y);
+    ctx.lineTo(bl.x - 0.3, bl.y);
+    ctx.closePath();
+    ctx.clip();
+
+    const minY = Math.min(tl.y, tr.y);
+    const maxY = Math.max(bl.y, br.y);
+    const sliceW = tr.x - tl.x + 0.9;
+    const sliceH = Math.max(2, maxY - minY);
+
+    if (flagImg) {
+      const sx = u0 * flagImg.naturalWidth;
+      const sw = Math.max(1, (u1 - u0) * flagImg.naturalWidth);
+      ctx.drawImage(
+        flagImg,
+        sx,
+        0,
+        sw,
+        flagImg.naturalHeight,
+        tl.x - 0.3,
+        minY,
+        sliceW,
+        sliceH
+      );
+    } else {
+      paintFlatStripColor(uMid, tl.x - 0.3, minY, sliceW, sliceH);
+    }
+
+    // Dynamic highlight / shadow across moving cloth folds
+    if (shade > 0.01) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${shade})`;
+      ctx.fillRect(tl.x - 0.3, minY, sliceW, sliceH);
+    } else if (shade < -0.01) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${-shade * 1.45})`;
+      ctx.fillRect(tl.x - 0.3, minY, sliceW, sliceH);
+    }
+    ctx.restore();
+  }
+
+  // Crisp outer outline along waving flag edges
+  ctx.beginPath();
+  ctx.moveTo(ptsTop[0].x, ptsTop[0].y);
+  for (let i = 1; i <= strips; i++) ctx.lineTo(ptsTop[i].x, ptsTop[i].y);
+  for (let i = strips; i >= 0; i--) ctx.lineTo(ptsBot[i].x, ptsBot[i].y);
+  ctx.closePath();
   ctx.strokeStyle = 'rgba(12, 12, 14, 0.78)';
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.1;
   ctx.stroke();
-  ctx.restore();
 
   if (selected) {
     ctx.strokeStyle = '#dfc07b';
@@ -783,19 +1133,82 @@ function drawFlag(
   ctx.restore();
 }
 
+/** Draws a crisp flat faction/country flag filling a rectangle (portrait fallback) */
+export function drawFactionFlagRect(
+  ctx: CanvasRenderingContext2D,
+  factionId: FactionId,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): void {
+  const flagImg = getCachedImage(FLAG_IMAGES[factionId]);
+  if (flagImg) {
+    const imgRatio = flagImg.naturalWidth / flagImg.naturalHeight;
+    const boxRatio = rw / rh;
+    let dw = rw;
+    let dh = rh;
+    if (imgRatio > boxRatio) {
+      dh = rh;
+      dw = dh * imgRatio;
+    } else {
+      dw = rw;
+      dh = dw / imgRatio;
+    }
+    ctx.drawImage(flagImg, rx + (rw - dw) / 2, ry + (rh - dh) / 2, dw, dh);
+    return;
+  }
+  if (factionId === 'allied') {
+    ctx.fillStyle = '#ae1c28';
+    ctx.fillRect(rx, ry, rw, rh / 3 + 0.5);
+    ctx.fillStyle = '#f8f7f3';
+    ctx.fillRect(rx, ry + rh / 3, rw, rh / 3 + 0.5);
+    ctx.fillStyle = '#21468b';
+    ctx.fillRect(rx, ry + (rh * 2) / 3, rw, rh / 3 + 0.5);
+  } else if (factionId === 'brunswick') {
+    ctx.fillStyle = '#0047ab';
+    ctx.fillRect(rx, ry, rw, rh / 2 + 0.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(rx, ry + rh / 2, rw, rh / 2 + 0.5);
+  } else if (factionId === 'austria') {
+    ctx.fillStyle = '#161618';
+    ctx.fillRect(rx, ry, rw, rh / 2 + 0.5);
+    ctx.fillStyle = '#e2b93b';
+    ctx.fillRect(rx, ry + rh / 2, rw, rh / 2 + 0.5);
+  } else if (factionId === 'russia') {
+    ctx.fillStyle = '#f3f1ea';
+    ctx.fillRect(rx, ry, rw, rh / 3 + 0.5);
+    ctx.fillStyle = '#1c40a8';
+    ctx.fillRect(rx, ry + rh / 3, rw, rh / 3 + 0.5);
+    ctx.fillStyle = '#c42026';
+    ctx.fillRect(rx, ry + (rh * 2) / 3, rw, rh / 3 + 0.5);
+  } else if (factionId === 'france') {
+    ctx.fillStyle = '#002395';
+    ctx.fillRect(rx, ry, rw / 3 + 0.5, rh);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(rx + rw / 3, ry, rw / 3 + 0.5, rh);
+    ctx.fillStyle = '#ed2939';
+    ctx.fillRect(rx + (rw * 2) / 3, ry, rw / 3 + 0.5, rh);
+  } else {
+    ctx.fillStyle = FACTIONS[factionId].colorLight;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+}
+
 function drawPortrait(
   ctx: CanvasRenderingContext2D,
   p: BattlePortrait,
   selected: boolean
 ): void {
-  if (p.visible === false && !selected) return;
+  const pAlpha = p.fadeOpacity ?? (p.visible === false ? 0 : 1);
+  if (pAlpha <= 0.01 && !selected) return;
   const f = FACTIONS[p.faction];
   const { w, h } = getPortraitBounds(p);
   const hw = w / 2;
   const hh = h / 2;
 
   ctx.save();
-  if (p.visible === false) ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = pAlpha <= 0.01 ? 0.35 : pAlpha;
 
   // Optional delicate brass leader line to anchored position
   if (
@@ -824,8 +1237,8 @@ function drawPortrait(
 
   const drawArtwork = (rx: number, ry: number, rw: number, rh: number) => {
     if (img) {
-      // Crop slightly inward (1.07x) so any painted canvas border edge is cleanly removed
-      const crop = 1.07;
+      // Crop slightly inward (more on jerome to trim the decorative green frame border cleanly)
+      const crop = p.presetId === 'jerome' ? 1.15 : 1.07;
       const imgRatio = img.naturalWidth / img.naturalHeight;
       const boxRatio = rw / rh;
       let dw = rw * crop;
@@ -837,19 +1250,24 @@ function drawPortrait(
         dw = rw * crop;
         dh = dw / imgRatio;
       }
-      ctx.drawImage(img, rx + (rw - dw) / 2, ry + (rh - dh) * 0.14, dw, dh);
+      const vertBias = p.presetId === 'jerome' ? 0.32 : 0.14;
+      ctx.drawImage(img, rx + (rw - dw) / 2, ry + (rh - dh) * vertBias, dw, dh);
     } else {
-      // Crisp heraldic fallback medallion
-      const g = ctx.createRadialGradient(rx + rw / 2, ry + rh * 0.38, 6, rx + rw / 2, ry + rh / 2, rw * 0.8);
-      g.addColorStop(0, f.colorLight);
-      g.addColorStop(1, preset?.monogramBg ?? '#12151c');
-      ctx.fillStyle = g;
+      // Country/faction flag fallback instead of monogram initials
+      drawFactionFlagRect(ctx, p.faction, rx, ry, rw, rh);
+      // Subtle warm parchment vignette for portrait-frame depth
+      const fg = ctx.createRadialGradient(
+        rx + rw / 2,
+        ry + rh / 2,
+        Math.min(rw, rh) * 0.16,
+        rx + rw / 2,
+        ry + rh / 2,
+        Math.max(rw, rh) * 0.72
+      );
+      fg.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+      fg.addColorStop(1, 'rgba(8, 10, 14, 0.42)');
+      ctx.fillStyle = fg;
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = '#e7d5a3';
-      ctx.font = `600 ${Math.round(rw * 0.34)}px "Cinzel", Georgia, serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(preset?.initials ?? p.name.slice(0, 2).toUpperCase(), rx + rw / 2, ry + rh * 0.46);
     }
   };
 
@@ -1073,49 +1491,56 @@ function drawCustomLabel(
   ctx.restore();
 }
 
-function drawHistoricalLabels(ctx: CanvasRenderingContext2D): void {
+function drawHistoricalLabels(ctx: CanvasRenderingContext2D, preset: BattleScene['mapPreset']): void {
+  const places = getHistoricalPlaces(preset);
+  if (places.length === 0) return;
+
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
-  for (const pl of WATERLOO_PLACES) {
+  for (const pl of places) {
     ctx.save();
     ctx.translate(pl.x, pl.y);
     if (pl.angle) ctx.rotate(pl.angle);
 
     if (pl.kind === 'major') {
-      ctx.font = `600 16px "Cinzel", Georgia, serif`;
-      ctx.lineWidth = 3.8;
-      ctx.strokeStyle = 'rgba(18, 17, 13, 0.78)';
-      ctx.strokeText(pl.name, 0, 0);
-      ctx.fillStyle = '#f0e8d4';
-      ctx.fillText(pl.name, 0, 0);
+      const text = pl.name.toUpperCase();
+      ctx.font = `700 22px "Cinzel", Georgia, serif`;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(14, 13, 10, 0.85)';
+      ctx.strokeText(text, 0, 0);
+      ctx.fillStyle = '#f2ead6';
+      ctx.fillText(text, 0, 0);
     } else if (pl.kind === 'wood') {
-      ctx.font = `italic 600 14.5px "Source Serif 4", Georgia, serif`;
-      ctx.lineWidth = 3.2;
+      ctx.font = `italic 600 19px "Source Serif 4", Georgia, serif`;
+      ctx.lineWidth = 4.2;
       ctx.strokeStyle = 'rgba(12, 16, 10, 0.82)';
       ctx.strokeText(pl.name, 0, 0);
       ctx.fillStyle = 'rgba(218, 224, 198, 0.88)';
       ctx.fillText(pl.name, 0, 0);
     } else if (pl.kind === 'ridge') {
-      ctx.font = `italic 500 13px "Source Serif 4", Georgia, serif`;
+      ctx.font = `italic 500 18px "Source Serif 4", Georgia, serif`;
       ctx.fillStyle = 'rgba(42, 36, 22, 0.58)';
       ctx.fillText(pl.name, 0, 0);
     } else if (pl.kind === 'road') {
-      ctx.font = `italic 500 12px "Source Serif 4", Georgia, serif`;
-      ctx.lineWidth = 2.6;
+      ctx.font = `italic 500 16px "Source Serif 4", Georgia, serif`;
+      ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(18, 16, 12, 0.65)';
       ctx.strokeText(pl.name, 0, 0);
       ctx.fillStyle = 'rgba(232, 222, 196, 0.82)';
       ctx.fillText(pl.name, 0, 0);
     } else {
-      ctx.font = `${pl.italic ? 'italic ' : ''}600 12.5px "Source Serif 4", Georgia, serif`;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(18, 16, 12, 0.76)';
-      ctx.strokeText(pl.name, 0, 0);
+      const text = pl.italic ? pl.name : pl.name.toUpperCase();
+      ctx.font = pl.italic
+        ? `italic 600 16.5px "Source Serif 4", Georgia, serif`
+        : `600 16px "Cinzel", Georgia, serif`;
+      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = 'rgba(14, 13, 10, 0.82)';
+      ctx.strokeText(text, 0, 0);
       ctx.fillStyle = '#ece3ce';
-      ctx.fillText(pl.name, 0, 0);
+      ctx.fillText(text, 0, 0);
     }
     ctx.restore();
   }
@@ -1127,7 +1552,7 @@ function drawParticles(
   effects: EffectsEngine,
   showSmoke: boolean
 ): void {
-  // Arcing cannonball projectiles first
+  // Arcing solid iron roundshot projectiles with subtle vapor/air wake
   for (const pr of effects.projectiles) {
     const t = Math.max(0, Math.min(1, pr.age / pr.duration));
     const gx = pr.x0 + (pr.x1 - pr.x0) * t;
@@ -1137,32 +1562,32 @@ function drawParticles(
 
     // Ground shadow
     ctx.beginPath();
-    ctx.ellipse(gx, gy, 3.2, 1.8, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.ellipse(gx, gy, 2.8, 1.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fill();
 
-    // Glowing trail
-    const pt = Math.max(0, t - 0.12);
+    // Subtle wispy pale smoke/air displacement trail (not a bright laser beam)
+    const pt = Math.max(0, t - 0.14);
     const tx = pr.x0 + (pr.x1 - pr.x0) * pt;
     const ty = pr.y0 + (pr.y1 - pr.y0) * pt - Math.sin(pt * Math.PI) * pr.arcHeight;
     const grad = ctx.createLinearGradient(tx, ty, gx, py);
-    grad.addColorStop(0, 'rgba(255, 180, 72, 0)');
-    grad.addColorStop(1, 'rgba(255, 224, 148, 0.85)');
+    grad.addColorStop(0, 'rgba(225, 222, 212, 0)');
+    grad.addColorStop(1, 'rgba(235, 232, 224, 0.42)');
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.moveTo(tx, ty);
     ctx.lineTo(gx, py);
     ctx.stroke();
 
-    // Iron shot
+    // Dark iron cannonball with subtle sunlit rim
     ctx.beginPath();
-    ctx.arc(gx, py, 3, 0, Math.PI * 2);
-    ctx.fillStyle = '#1b1a18';
+    ctx.arc(gx, py, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#181715';
     ctx.fill();
-    ctx.fillStyle = '#ffd584';
+    ctx.fillStyle = 'rgba(218, 210, 195, 0.65)';
     ctx.beginPath();
-    ctx.arc(gx - 0.8, py - 0.8, 1.2, 0, Math.PI * 2);
+    ctx.arc(gx - 0.7, py - 0.7, 0.9, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1186,7 +1611,27 @@ function drawParticles(
     ctx.save();
     ctx.globalAlpha = a;
 
-    if (p.kind === 'flash' || p.kind === 'flame') {
+    if (p.kind === 'muzzleCone') {
+      // Realistic directional black-powder muzzle blast flame tongue
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      const len = (p.length ?? 28) * (0.72 + 0.35 * (1 - t));
+      const halfW = size * (1 - t * 0.35);
+
+      const g = ctx.createLinearGradient(0, 0, len, 0);
+      g.addColorStop(0, '#fffce8');
+      g.addColorStop(0.28, '#ffd26a');
+      g.addColorStop(0.7, p.color);
+      g.addColorStop(1, 'rgba(255, 92, 12, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -halfW * 0.38);
+      ctx.quadraticCurveTo(len * 0.42, -halfW, len, 0);
+      ctx.quadraticCurveTo(len * 0.42, halfW, 0, halfW * 0.38);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.kind === 'flash' || p.kind === 'flame') {
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size);
       g.addColorStop(0, '#fff9e6');
@@ -1230,6 +1675,19 @@ export interface RenderOverlayState {
   marquee: { x1: number; y1: number; x2: number; y2: number } | null;
   selection: Selection | null;
   hideGizmos?: boolean;
+  rightOrientPreview?: {
+    units: BattleUnit[];
+    arrowFrom: { x: number; y: number };
+    arrowTo: { x: number; y: number };
+    inPlace: boolean;
+  } | null;
+  captionOverlay?: { timeLabel: string; title: string; caption: string } | null;
+  battleClock?: {
+    minutes: number;
+    timeText: string;
+    subLabel?: string;
+    paused?: boolean;
+  } | null;
 }
 
 export function renderBattleCanvas(
@@ -1248,16 +1706,8 @@ export function renderBattleCanvas(
   ctx.fillStyle = '#090a0c';
   ctx.fillRect(0, 0, viewW, viewH);
 
-  // Subtle camera shake from cannon fire
-  let shakeX = 0;
-  let shakeY = 0;
-  if (effects.shakeIntensity > 0.05) {
-    shakeX = (Math.random() - 0.5) * effects.shakeIntensity * 2;
-    shakeY = (Math.random() - 0.5) * effects.shakeIntensity * 2;
-  }
-
   ctx.save();
-  ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
+  ctx.translate(viewW / 2, viewH / 2);
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -camera.y);
 
@@ -1302,9 +1752,15 @@ export function renderBattleCanvas(
     ctx.drawImage(effects.decalCanvas, 0, 0);
   }
 
-  // 5. Historical Waterloo place names
-  if (layers.labels && scene.mapPreset === 'waterloo' && !customImg) {
-    drawHistoricalLabels(ctx);
+  // 5. Historical battlefield place names (Waterloo, Quatre Bras, Ligny)
+  if (
+    layers.labels &&
+    (scene.mapPreset === 'waterloo' ||
+      scene.mapPreset === 'quatre_bras' ||
+      scene.mapPreset === 'ligny') &&
+    !customImg
+  ) {
+    drawHistoricalLabels(ctx, scene.mapPreset);
   }
 
   const selIds = new Set(overlay.selection?.ids ?? []);
@@ -1337,14 +1793,14 @@ export function renderBattleCanvas(
   }
 
   // 8. Units (render non-selected first, selected on top)
-  const showUnitLabels = layers.labels && camera.zoom >= 0.42;
+  const showUnitLabels = layers.labels && camera.zoom >= 0.5;
   for (const u of scene.units) {
     if (selKind === 'unit' && selIds.has(u.id)) continue;
-    drawUnit(ctx, u, false, time, showUnitLabels);
+    drawUnit(ctx, u, false, time, showUnitLabels, scene.units);
   }
   for (const u of scene.units) {
     if (selKind === 'unit' && selIds.has(u.id)) {
-      drawUnit(ctx, u, !overlay.hideGizmos, time, showUnitLabels);
+      drawUnit(ctx, u, !overlay.hideGizmos, time, showUnitLabels, scene.units);
     }
   }
 
@@ -1405,6 +1861,7 @@ export function renderBattleCanvas(
         id: 'ghost',
         name: '',
         corps: '',
+        division: '',
         faction: overlay.placement.faction,
         type: overlay.placement.unitType,
         formation: overlay.placement.formation,
@@ -1418,7 +1875,7 @@ export function renderBattleCanvas(
         morale: 100,
         status: 'steady',
       };
-      drawUnit(ctx, ghost, false, time, false, true);
+      drawUnit(ctx, ghost, false, time, false, undefined, true);
     }
 
     if (
@@ -1487,6 +1944,40 @@ export function renderBattleCanvas(
       }
     }
 
+    if (overlay.rightOrientPreview) {
+      const ro = overlay.rightOrientPreview;
+      for (const gu of ro.units) {
+        drawUnit(ctx, gu, false, time, false, undefined, true);
+      }
+      const dx = ro.arrowTo.x - ro.arrowFrom.x;
+      const dy = ro.arrowTo.y - ro.arrowFrom.y;
+      const len = Math.hypot(dx, dy);
+      if (len > 6) {
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = '#dfc07b';
+        ctx.lineWidth = 2.2 / Math.max(0.5, camera.zoom);
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(ro.arrowFrom.x, ro.arrowFrom.y);
+        ctx.lineTo(ro.arrowTo.x, ro.arrowTo.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.translate(ro.arrowTo.x, ro.arrowTo.y);
+        ctx.rotate(ang);
+        const hs = 9 / Math.max(0.5, camera.zoom);
+        ctx.fillStyle = '#dfc07b';
+        ctx.beginPath();
+        ctx.moveTo(hs * 0.6, 0);
+        ctx.lineTo(-hs, -hs * 0.65);
+        ctx.lineTo(-hs * 0.65, 0);
+        ctx.lineTo(-hs, hs * 0.65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     if (overlay.marquee) {
       const m = overlay.marquee;
       const x = Math.min(m.x1, m.x2);
@@ -1536,6 +2027,139 @@ export function renderBattleCanvas(
     vig.addColorStop(1, 'rgba(4,5,7,0.52)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  // 16. Optional burned-in documentary lower-third caption (used in video export)
+  if (overlay.captionOverlay) {
+    const { timeLabel, title, caption } = overlay.captionOverlay;
+    ctx.save();
+    const boxW = Math.min(viewW * 0.78, 860);
+    const boxX = (viewW - boxW) / 2;
+    const boxY = viewH - 122;
+    const bg = ctx.createLinearGradient(0, boxY - 14, 0, viewH - 18);
+    bg.addColorStop(0, 'rgba(8, 9, 11, 0)');
+    bg.addColorStop(0.28, 'rgba(8, 9, 11, 0.82)');
+    bg.addColorStop(1, 'rgba(8, 9, 11, 0.94)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(boxX - 24, boxY - 14, boxW + 48, 118);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#dfc07b';
+    ctx.font = '600 16px "Cinzel", Georgia, serif';
+    ctx.fillText(`${timeLabel}  ·  ${title}`.toUpperCase(), viewW / 2, boxY + 18);
+
+    ctx.fillStyle = '#f4efe4';
+    ctx.font = '16px "Source Serif 4", Georgia, serif';
+    const words = caption.split(/\s+/);
+    const lines: string[] = [];
+    let current = '';
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word;
+      if (ctx.measureText(test).width > boxW - 24 && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+    lines.slice(0, 3).forEach((line, idx) => {
+      ctx.fillText(line, viewW / 2, boxY + 46 + idx * 22);
+    });
+    ctx.restore();
+  }
+
+  // 17. Battle Clock plaque on right side of screen (visible in Simulate & Recording)
+  if (overlay.battleClock) {
+    const { minutes, timeText, subLabel, paused } = overlay.battleClock;
+    ctx.save();
+    const cardW = 148;
+    const cardH = 56;
+    const cx = viewW - cardW - 18;
+    const cy = 18;
+
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(11, 13, 17, 0.9)';
+    ctx.fillRect(cx, cy, cardW, cardH);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200, 166, 94, 0.45)';
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(cx, cy, cardW, cardH);
+
+    // Top thin brass accent bar
+    ctx.fillStyle = '#c8a65e';
+    ctx.fillRect(cx, cy, cardW, 2);
+
+    // Analog pocket-watch dial on the left side of the card
+    const dialX = cx + 26;
+    const dialY = cy + cardH / 2 + 1;
+    const dialR = 14;
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
+    ctx.fillStyle = '#14171d';
+    ctx.fill();
+    ctx.strokeStyle = '#c8a65e';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Hour & minute ticks
+    for (let i = 0; i < 4; i++) {
+      const ta = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(dialX + Math.cos(ta) * (dialR - 3), dialY + Math.sin(ta) * (dialR - 3));
+      ctx.lineTo(dialX + Math.cos(ta) * (dialR - 1), dialY + Math.sin(ta) * (dialR - 1));
+      ctx.strokeStyle = '#e5cf9c';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    const hrs = (minutes / 60) % 12;
+    const mins = minutes % 60;
+    const hrAng = -Math.PI / 2 + (hrs / 12) * Math.PI * 2;
+    const minAng = -Math.PI / 2 + (mins / 60) * Math.PI * 2;
+
+    // Hour hand
+    ctx.beginPath();
+    ctx.moveTo(dialX, dialY);
+    ctx.lineTo(dialX + Math.cos(hrAng) * (dialR * 0.52), dialY + Math.sin(hrAng) * (dialR * 0.52));
+    ctx.strokeStyle = '#f3ede0';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Minute hand
+    ctx.beginPath();
+    ctx.moveTo(dialX, dialY);
+    ctx.lineTo(dialX + Math.cos(minAng) * (dialR * 0.78), dialY + Math.sin(minAng) * (dialR * 0.78));
+    ctx.strokeStyle = '#dfc07b';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Center pin
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#c8a65e';
+    ctx.fill();
+
+    // Digital battle time & date/status
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f6f1e6';
+    ctx.font = '600 20px "IBM Plex Mono", monospace';
+    ctx.fillText(timeText, cx + 49, cy + 23);
+
+    ctx.fillStyle = paused ? '#e88b87' : '#b7ad98';
+    ctx.font = '600 9.5px "Cinzel", Georgia, serif';
+    ctx.fillText(
+      paused ? 'PAUSED · SPACE' : (subLabel ?? '18 JUNE 1815').toUpperCase(),
+      cx + 49,
+      cy + 42
+    );
+    ctx.restore();
   }
 }
 
@@ -1621,7 +2245,8 @@ export function hitTestScene(
   // Units (oriented bounding box)
   for (let i = scene.units.length - 1; i >= 0; i--) {
     const u = scene.units[i];
-    if (u.visible === false || u.status === 'destroyed') continue;
+    const fade = u.fadeOpacity ?? (u.strength <= 0 ? 0 : 1);
+    if (u.visible === false || fade <= 0.08) continue;
     const { w, h } = getUnitDimensions(u);
     const dx = wx - u.x;
     const dy = wy - u.y;
@@ -1652,7 +2277,7 @@ export function hitTestScene(
   return null;
 }
 
-/** Trigger a visual/audio volley or cannon salvo directly from a unit */
+/** Trigger a visual/audio volley, cannon salvo, or close-range canister blast directly from a unit */
 export function fireUnitWeapons(
   u: BattleUnit,
   effects: EffectsEngine,
@@ -1660,6 +2285,10 @@ export function fireUnitWeapons(
   onImpact?: (x: number, y: number) => void,
   playSound?: (kind: 'cannon' | 'volley') => void
 ): void {
+  // Cavalry never fires unless it is Dragoons
+  if (isCavalryType(u.type) && !isDragoonUnit(u)) return;
+  if (u.type === 'hq') return;
+
   const { w } = getUnitDimensions(u);
   const cos = Math.cos(u.angle);
   const sin = Math.sin(u.angle);
@@ -1668,14 +2297,20 @@ export function fireUnitWeapons(
   u.flashTimer = 0.85;
 
   if (u.type === 'artillery') {
-    const guns = Math.min(4, Math.max(2, Math.round((u.guns ?? 6) / 2)));
+    const guns = Math.max(2, Math.min(5, Math.round((u.guns ?? 6) / 2)));
+    const dist = target ? Math.hypot(target.x - u.x, target.y - u.y) : Infinity;
+    const useCanister = dist <= 270;
     for (let i = 0; i < guns; i++) {
-      const frac = guns === 1 ? 0 : i / (guns - 1) - 0.5;
-      const gx = u.x + px * frac * (w * 0.78) + cos * 6;
-      const gy = u.y + py * frac * (w * 0.78) + sin * 6;
+      const frac = guns === 1 ? 0 : (i + 0.5) / guns - 0.5;
+      const gx = u.x + px * (frac * w) + cos * 11;
+      const gy = u.y + py * (frac * w) + sin * 11;
       const tx = target ? target.x + (Math.random() - 0.5) * 32 : u.x + cos * 280;
       const ty = target ? target.y + (Math.random() - 0.5) * 32 : u.y + sin * 280;
-      effects.spawnCannonFire(gx, gy, u.angle, tx, ty, 0.85, i === 0 ? onImpact : undefined);
+      if (useCanister) {
+        effects.spawnCanisterShot(gx, gy, u.angle, 0.92, tx, ty, i === 0 ? onImpact : undefined);
+      } else {
+        effects.spawnCannonFire(gx, gy, u.angle, tx, ty, 0.85, i === 0 ? onImpact : undefined);
+      }
     }
     if (playSound) playSound('cannon');
   } else {

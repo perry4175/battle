@@ -1,19 +1,20 @@
+import { Circle } from 'lucide-react';
 import type { AppMode } from '../types/battle';
 
 interface TopBarProps {
   mode: AppMode;
   onModeChange: (mode: AppMode) => void;
+  onOpenRecord: () => void;
   onOpenExport: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: AppMode; label: string }> = [
-  { id: 'map', label: 'Map' },
   { id: 'simulate', label: 'Simulate' },
   { id: 'chronicle', label: 'Chronicle' },
   { id: 'oob', label: 'Order of Battle' },
 ];
 
-export function TopBar({ mode, onModeChange, onOpenExport }: TopBarProps) {
+export function TopBar({ mode, onModeChange, onOpenRecord, onOpenExport }: TopBarProps) {
   return (
     <header className="h-12 shrink-0 bg-[#0c0d10] border-b border-[#c8a65e]/20 px-6 flex items-center justify-between gap-8 z-30">
       {/* Zone 1: Single text element wordmark */}
@@ -49,8 +50,17 @@ export function TopBar({ mode, onModeChange, onOpenExport }: TopBarProps) {
         })}
       </nav>
 
-      {/* Zone 3: Single primary action */}
-      <div className="flex items-center shrink-0">
+      {/* Zone 3: Record & Export */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenRecord}
+          title="Record Battle Video (T)"
+          className="px-3.5 py-1.5 text-xs font-semibold tracking-[0.04em] bg-[#8c1d22]/85 hover:bg-[#b5282f] text-[#f9ecec] border border-[#e89894]/25 rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Circle className="w-2.5 h-2.5 fill-current text-[#ff8787]" />
+          Record
+        </button>
         <button
           type="button"
           onClick={onOpenExport}

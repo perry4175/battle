@@ -1,7 +1,9 @@
 import {
   WORLD_HEIGHT,
+  WORLD_SCALE,
   WORLD_WIDTH,
   type MapPresetId,
+  type UrbanZone,
 } from '../types/battle';
 
 /** Deterministic mulberry32 PRNG */
@@ -49,6 +51,8 @@ function fbm(x: number, y: number, octaves = 4): number {
   return v;
 }
 
+const S = WORLD_SCALE; // 4000 / 2400 = 1.66667
+
 interface HillGaussian {
   x: number;
   y: number;
@@ -60,50 +64,58 @@ interface HillGaussian {
 
 const WATERLOO_HILLS: HillGaussian[] = [
   // Mont-Saint-Jean main ridge (Wellington's line)
-  { x: 1080, y: 475, rx: 520, ry: 135, h: 0.52, rot: 0.04 },
-  { x: 640, y: 465, rx: 320, ry: 140, h: 0.42, rot: -0.05 },
-  { x: 1480, y: 505, rx: 310, ry: 120, h: 0.36, rot: 0.08 },
-  // Slight northern plateau behind Mont-Saint-Jean
-  { x: 1050, y: 210, rx: 680, ry: 190, h: 0.32 },
+  { x: 1080 * S, y: 475 * S, rx: 520 * S, ry: 135 * S, h: 0.52, rot: 0.04 },
+  { x: 640 * S, y: 465 * S, rx: 320 * S, ry: 140 * S, h: 0.42, rot: -0.05 },
+  { x: 1480 * S, y: 505 * S, rx: 310 * S, ry: 120 * S, h: 0.36, rot: 0.08 },
+  { x: 1050 * S, y: 210 * S, rx: 680 * S, ry: 190 * S, h: 0.32 },
   // La Belle Alliance ridge (Napoleon's line)
-  { x: 1180, y: 1015, rx: 480, ry: 135, h: 0.46, rot: 0.03 },
-  // Grand Battery spur (slightly forward SE of La Haye Sainte)
-  { x: 1420, y: 925, rx: 240, ry: 105, h: 0.32, rot: -0.1 },
-  // French left spur south of Hougoumont (Mon Plaisir)
-  { x: 690, y: 1020, rx: 300, ry: 140, h: 0.38, rot: -0.04 },
-  // Rossomme heights (Napoleon's rear ridge)
-  { x: 1220, y: 1295, rx: 520, ry: 170, h: 0.42 },
-  // Gentle knoll near Hougoumont
-  { x: 720, y: 785, rx: 140, ry: 95, h: 0.14 },
-  // Braine-l'Alleud western heights
-  { x: 250, y: 620, rx: 240, ry: 230, h: 0.36 },
-  // Bois de Paris eastern plateau
-  { x: 2140, y: 940, rx: 330, ry: 260, h: 0.36 },
-  // Shallow central valley depression
-  { x: 1130, y: 735, rx: 560, ry: 105, h: -0.28, rot: 0.04 },
-  // Smohain stream hollow
-  { x: 1770, y: 705, rx: 260, ry: 85, h: -0.34, rot: -0.08 },
-  // Plancenoit hollow
-  { x: 1710, y: 1165, rx: 200, ry: 105, h: -0.26, rot: 0.12 },
+  { x: 1180 * S, y: 1015 * S, rx: 480 * S, ry: 135 * S, h: 0.46, rot: 0.03 },
+  { x: 1420 * S, y: 925 * S, rx: 240 * S, ry: 105 * S, h: 0.32, rot: -0.1 },
+  { x: 690 * S, y: 1020 * S, rx: 300 * S, ry: 140 * S, h: 0.38, rot: -0.04 },
+  { x: 1220 * S, y: 1295 * S, rx: 520 * S, ry: 170 * S, h: 0.42 },
+  { x: 720 * S, y: 785 * S, rx: 140 * S, ry: 95 * S, h: 0.14 },
+  { x: 250 * S, y: 620 * S, rx: 240 * S, ry: 230 * S, h: 0.36 },
+  { x: 2140 * S, y: 940 * S, rx: 330 * S, ry: 260 * S, h: 0.36 },
+  { x: 1130 * S, y: 735 * S, rx: 560 * S, ry: 105 * S, h: -0.28, rot: 0.04 },
+  { x: 1770 * S, y: 705 * S, rx: 260 * S, ry: 85 * S, h: -0.34, rot: -0.08 },
+  { x: 1710 * S, y: 1165 * S, rx: 200 * S, ry: 105 * S, h: -0.26, rot: 0.12 },
 ];
 
-export function getElevation(
-  x: number,
-  y: number,
-  preset: MapPresetId = 'waterloo'
-): number {
-  if (preset === 'briefing') return 0.5;
-  if (preset === 'plains') {
-    return (
-      0.38 +
-      0.24 * fbm(x / 520 + 3.1, y / 520 + 7.4, 3) +
-      0.16 * Math.exp(-((y - 420) ** 2) / 90000) * Math.exp(-((x - 1150) ** 2) / 900000) +
-      0.14 * Math.exp(-((y - 1080) ** 2) / 95000) * Math.exp(-((x - 1250) ** 2) / 900000)
-    );
-  }
+const QUATRE_BRAS_HILLS: HillGaussian[] = [
+  // Quatre Bras northern ridge & crossroads plateau
+  { x: 2050, y: 780, rx: 780, ry: 260, h: 0.44, rot: -0.06 },
+  { x: 1050, y: 720, rx: 540, ry: 280, h: 0.34, rot: 0.05 },
+  { x: 3120, y: 920, rx: 580, ry: 240, h: 0.36, rot: -0.1 },
+  // Frasnes southern heights (Ney's line)
+  { x: 2120, y: 1890, rx: 860, ry: 300, h: 0.48, rot: 0.04 },
+  { x: 1220, y: 1860, rx: 560, ry: 260, h: 0.34, rot: -0.05 },
+  { x: 3080, y: 1740, rx: 520, ry: 250, h: 0.32, rot: 0.08 },
+  // Shallow Gémioncourt stream hollow running SW–NE across center
+  { x: 2050, y: 1380, rx: 1100, ry: 170, h: -0.28, rot: -0.08 },
+  { x: 1350, y: 1280, rx: 460, ry: 260, h: 0.14 },
+  // Piraumont eastern knoll
+  { x: 3150, y: 1280, rx: 420, ry: 180, h: 0.24, rot: -0.12 },
+];
+
+const LIGNY_HILLS: HillGaussian[] = [
+  // Brye–Bussy–Sombreffe northern plateau (Blücher's ridge)
+  { x: 1620, y: 690, rx: 820, ry: 260, h: 0.5, rot: -0.04 },
+  { x: 2820, y: 660, rx: 760, ry: 240, h: 0.44, rot: 0.05 },
+  { x: 860, y: 740, rx: 480, ry: 220, h: 0.36, rot: 0.08 },
+  // Fleurus–St-Amand southern heights (Napoleon's line)
+  { x: 1860, y: 1920, rx: 920, ry: 310, h: 0.48, rot: -0.03 },
+  { x: 960, y: 1840, rx: 540, ry: 260, h: 0.34, rot: 0.06 },
+  { x: 3020, y: 1820, rx: 640, ry: 260, h: 0.38, rot: -0.08 },
+  // Deep Ligne Brook valley cutting diagonally WSW -> ENE
+  { x: 1920, y: 1290, rx: 1350, ry: 155, h: -0.36, rot: -0.12 },
+  // Tongrinne / Balâtre eastern gentle plateau
+  { x: 3420, y: 1180, rx: 440, ry: 260, h: 0.28 },
+];
+
+function evalHills(x: number, y: number, hills: HillGaussian[], seedOff: number): number {
   let h = 0.36;
-  for (let i = 0; i < WATERLOO_HILLS.length; i++) {
-    const g = WATERLOO_HILLS[i];
+  for (let i = 0; i < hills.length; i++) {
+    const g = hills[i];
     const dx = x - g.x;
     const dy = y - g.y;
     let rx = dx;
@@ -119,8 +131,31 @@ export function getElevation(
       h += g.h * Math.exp(-d2);
     }
   }
-  h += (fbm(x / 290 + 1.7, y / 290 + 4.3, 4) - 0.5) * 0.22;
+  h += (fbm(x / (290 * S) + seedOff, y / (290 * S) + seedOff * 1.9, 4) - 0.5) * 0.2;
   return Math.max(0.05, Math.min(1.0, h));
+}
+
+export function getElevation(
+  x: number,
+  y: number,
+  preset: MapPresetId = 'waterloo'
+): number {
+  if (preset === 'briefing') return 0.5;
+  if (preset === 'plains') {
+    return (
+      0.38 +
+      0.24 * fbm(x / (520 * S) + 3.1, y / (520 * S) + 7.4, 3) +
+      0.16 *
+        Math.exp(-((y - 420 * S) ** 2) / (90000 * S * S)) *
+        Math.exp(-((x - 1150 * S) ** 2) / (900000 * S * S)) +
+      0.14 *
+        Math.exp(-((y - 1080 * S) ** 2) / (95000 * S * S)) *
+        Math.exp(-((x - 1250 * S) ** 2) / (900000 * S * S))
+    );
+  }
+  if (preset === 'quatre_bras') return evalHills(x, y, QUATRE_BRAS_HILLS, 4.1);
+  if (preset === 'ligny') return evalHills(x, y, LIGNY_HILLS, 7.3);
+  return evalHills(x, y, WATERLOO_HILLS, 1.7);
 }
 
 export interface HistoricalPlace {
@@ -133,203 +168,243 @@ export interface HistoricalPlace {
 }
 
 export const WATERLOO_PLACES: HistoricalPlace[] = [
-  { name: 'WATERLOO', x: 1055, y: 82, kind: 'major' },
-  { name: 'Mont-Saint-Jean', x: 1085, y: 248, kind: 'major' },
-  { name: "Braine-l'Alleud", x: 265, y: 558, kind: 'major' },
-  { name: 'Merbe-Braine', x: 642, y: 408, kind: 'farm' },
-  { name: 'Château d’Hougoumont', x: 720, y: 726, kind: 'farm' },
-  { name: 'La Haye Sainte', x: 1036, y: 690, kind: 'farm' },
-  { name: 'Sandpit', x: 1205, y: 668, kind: 'farm', italic: true },
-  { name: 'Papelotte', x: 1595, y: 676, kind: 'farm' },
-  { name: 'La Haye', x: 1700, y: 692, kind: 'farm' },
-  { name: 'Smohain', x: 1810, y: 650, kind: 'farm' },
-  { name: 'Frischermont', x: 1840, y: 856, kind: 'farm' },
-  { name: 'La Belle Alliance', x: 1278, y: 1044, kind: 'major' },
-  { name: 'Mon Plaisir', x: 618, y: 1068, kind: 'farm' },
-  { name: 'Plancenoit', x: 1660, y: 1196, kind: 'major' },
-  { name: 'Rossomme', x: 1295, y: 1286, kind: 'farm' },
-  { name: 'Le Caillou', x: 1308, y: 1432, kind: 'farm' },
-  { name: 'Chapelle-St-Lambert', x: 2215, y: 648, kind: 'farm' },
-  { name: 'Bois de Paris', x: 2115, y: 955, kind: 'wood', italic: true },
-  { name: 'Forêt de Soignes', x: 1465, y: 118, kind: 'wood', italic: true },
-  { name: 'Mont-Saint-Jean Ridge', x: 1320, y: 472, kind: 'ridge', italic: true },
-  { name: 'Ohain Sunken Road', x: 895, y: 500, kind: 'road', italic: true, angle: 0.015 },
-  { name: 'to Brussels', x: 1138, y: 42, kind: 'road', italic: true },
-  { name: 'to Charleroi', x: 1278, y: 1472, kind: 'road', italic: true },
-  { name: 'to Wavre', x: 2305, y: 476, kind: 'road', italic: true },
-  { name: 'to Nivelles', x: 248, y: 1462, kind: 'road', italic: true },
-  { name: 'Smohain Brook', x: 1995, y: 746, kind: 'road', italic: true, angle: -0.22 },
+  { name: 'WATERLOO', x: 1055 * S, y: 82 * S, kind: 'major' },
+  { name: 'Mont-Saint-Jean', x: 1085 * S, y: 248 * S, kind: 'major' },
+  { name: "Braine-l'Alleud", x: 265 * S, y: 558 * S, kind: 'major' },
+  { name: 'Merbe-Braine', x: 642 * S, y: 408 * S, kind: 'farm' },
+  { name: 'Château d’Hougoumont', x: 720 * S, y: 726 * S, kind: 'farm' },
+  { name: 'La Haye Sainte', x: 1036 * S, y: 690 * S, kind: 'farm' },
+  { name: 'Sandpit', x: 1205 * S, y: 668 * S, kind: 'farm', italic: true },
+  { name: 'Papelotte', x: 1595 * S, y: 676 * S, kind: 'farm' },
+  { name: 'La Haye', x: 1700 * S, y: 692 * S, kind: 'farm' },
+  { name: 'Smohain', x: 1810 * S, y: 650 * S, kind: 'farm' },
+  { name: 'Frischermont', x: 1840 * S, y: 856 * S, kind: 'farm' },
+  { name: 'La Belle Alliance', x: 1278 * S, y: 1044 * S, kind: 'major' },
+  { name: 'Mon Plaisir', x: 618 * S, y: 1068 * S, kind: 'farm' },
+  { name: 'Plancenoit', x: 1660 * S, y: 1196 * S, kind: 'major' },
+  { name: 'Rossomme', x: 1295 * S, y: 1286 * S, kind: 'farm' },
+  { name: 'Le Caillou', x: 1308 * S, y: 1432 * S, kind: 'farm' },
+  { name: 'Chapelle-St-Lambert', x: 2215 * S, y: 648 * S, kind: 'farm' },
+  { name: 'Bois de Paris', x: 2115 * S, y: 955 * S, kind: 'wood', italic: true },
+  { name: 'Forêt de Soignes', x: 1465 * S, y: 118 * S, kind: 'wood', italic: true },
+  { name: 'Mont-Saint-Jean Ridge', x: 1320 * S, y: 472 * S, kind: 'ridge', italic: true },
+  { name: 'Ohain Sunken Road', x: 895 * S, y: 500 * S, kind: 'road', italic: true, angle: 0.015 },
+  { name: 'to Brussels', x: 1138 * S, y: 42 * S, kind: 'road', italic: true },
+  { name: 'to Charleroi', x: 1278 * S, y: 1472 * S, kind: 'road', italic: true },
+  { name: 'to Wavre', x: 2305 * S, y: 476 * S, kind: 'road', italic: true },
+  { name: 'to Nivelles', x: 248 * S, y: 1462 * S, kind: 'road', italic: true },
+  { name: 'Smohain Brook', x: 1995 * S, y: 746 * S, kind: 'road', italic: true, angle: -0.22 },
 ];
 
-/** Agricultural field patches for painted Epic History TV documentary texture */
-const WATERLOO_FIELDS: Array<{
+export const QUATRE_BRAS_PLACES: HistoricalPlace[] = [
+  { name: 'QUATRE BRAS', x: 2040, y: 815, kind: 'major' },
+  { name: 'Gémioncourt', x: 2115, y: 1415, kind: 'major' },
+  { name: 'Frasnes', x: 2145, y: 2045, kind: 'major' },
+  { name: 'Piraumont', x: 3060, y: 1210, kind: 'farm' },
+  { name: 'Pierrepont', x: 1580, y: 1565, kind: 'farm' },
+  { name: 'Grand Pierrepont', x: 1620, y: 1715, kind: 'farm' },
+  { name: 'Bois de Bossu', x: 1455, y: 1185, kind: 'wood', italic: true },
+  { name: 'Thyle', x: 2790, y: 875, kind: 'farm' },
+  { name: 'Sart-Dames-Avelines', x: 3420, y: 1120, kind: 'farm' },
+  { name: 'Materne Pond', x: 2380, y: 1265, kind: 'road', italic: true },
+  { name: 'La Bergerie', x: 2140, y: 1665, kind: 'farm' },
+  { name: 'to Brussels (Genappe)', x: 2060, y: 105, kind: 'road', italic: true },
+  { name: 'to Nivelles', x: 295, y: 825, kind: 'road', italic: true },
+  { name: 'to Namur & Ligny', x: 3690, y: 1055, kind: 'road', italic: true },
+  { name: 'to Charleroi', x: 2180, y: 2415, kind: 'road', italic: true },
+  { name: 'Gémioncourt Ridge', x: 2560, y: 1385, kind: 'ridge', italic: true },
+];
+
+export const LIGNY_PLACES: HistoricalPlace[] = [
+  { name: 'SOMBREFFE', x: 2890, y: 580, kind: 'major' },
+  { name: 'BRYE', x: 1465, y: 695, kind: 'major' },
+  { name: 'ST-AMAND', x: 1195, y: 1275, kind: 'major' },
+  { name: 'LIGNY', x: 1995, y: 1215, kind: 'major' },
+  { name: 'FLEURUS', x: 1745, y: 2140, kind: 'major' },
+  { name: 'Bussy Windmill', x: 1620, y: 895, kind: 'farm' },
+  { name: 'St-Amand-la-Haye', x: 1125, y: 1455, kind: 'farm' },
+  { name: 'La Haye', x: 1295, y: 1475, kind: 'farm' },
+  { name: 'Wagnelée', x: 845, y: 1245, kind: 'farm' },
+  { name: 'Boignée', x: 2665, y: 1185, kind: 'farm' },
+  { name: 'Balâtre', x: 2955, y: 1265, kind: 'farm' },
+  { name: 'Tongrinne', x: 2920, y: 985, kind: 'farm' },
+  { name: 'Tongrenelle', x: 2710, y: 1040, kind: 'farm' },
+  { name: 'Point du Jour', x: 3260, y: 885, kind: 'farm' },
+  { name: 'Ligne Brook', x: 2345, y: 1165, kind: 'road', italic: true, angle: -0.2 },
+  { name: 'to Quatre Bras', x: 320, y: 640, kind: 'road', italic: true },
+  { name: 'to Wavre', x: 2960, y: 125, kind: 'road', italic: true },
+  { name: 'to Namur', x: 3720, y: 1015, kind: 'road', italic: true },
+  { name: 'to Charleroi', x: 1680, y: 2425, kind: 'road', italic: true },
+];
+
+export function getHistoricalPlaces(preset: MapPresetId): HistoricalPlace[] {
+  if (preset === 'quatre_bras') return QUATRE_BRAS_PLACES;
+  if (preset === 'ligny') return LIGNY_PLACES;
+  if (preset === 'waterloo') return WATERLOO_PLACES;
+  return [];
+}
+
+const WATERLOO_URBAN_ZONES: UrbanZone[] = [
+  { id: 'hougoumont', name: 'Hougoumont', x: 702 * S, y: 772 * S, rx: 68 * S, ry: 52 * S, cover: 0.55 },
+  { id: 'la-haye-sainte', name: 'La Haye Sainte', x: 1112 * S, y: 690 * S, rx: 46 * S, ry: 38 * S, cover: 0.55 },
+  { id: 'plancenoit', name: 'Plancenoit', x: 1658 * S, y: 1152 * S, rx: 82 * S, ry: 60 * S, cover: 0.6 },
+  { id: 'papelotte', name: 'Papelotte', x: 1598 * S, y: 704 * S, rx: 42 * S, ry: 32 * S, cover: 0.62 },
+  { id: 'la-haye-w', name: 'La Haye', x: 1698 * S, y: 718 * S, rx: 40 * S, ry: 30 * S, cover: 0.64 },
+  { id: 'smohain', name: 'Smohain', x: 1808 * S, y: 682 * S, rx: 44 * S, ry: 32 * S, cover: 0.64 },
+  { id: 'frischermont', name: 'Frischermont', x: 1844 * S, y: 830 * S, rx: 42 * S, ry: 32 * S, cover: 0.64 },
+  { id: 'msj', name: 'Mont-Saint-Jean', x: 1088 * S, y: 296 * S, rx: 56 * S, ry: 44 * S, cover: 0.66 },
+  { id: 'braine', name: "Braine-l'Alleud", x: 274 * S, y: 612 * S, rx: 72 * S, ry: 50 * S, cover: 0.62 },
+  { id: 'la-belle-alliance', name: 'La Belle Alliance', x: 1196 * S, y: 1038 * S, rx: 42 * S, ry: 32 * S, cover: 0.68 },
+  { id: 'merbe-braine', name: 'Merbe-Braine', x: 658 * S, y: 440 * S, rx: 42 * S, ry: 32 * S, cover: 0.68 },
+];
+
+const QUATRE_BRAS_URBAN_ZONES: UrbanZone[] = [
+  { id: 'qb-crossroads', name: 'Quatre Bras', x: 2044, y: 866, rx: 112, ry: 88, cover: 0.62 },
+  { id: 'gemioncourt', name: 'Gémioncourt', x: 2104, y: 1396, rx: 98, ry: 74, cover: 0.56 },
+  { id: 'frasnes', name: 'Frasnes', x: 2120, y: 2018, rx: 130, ry: 92, cover: 0.6 },
+  { id: 'piraumont', name: 'Piraumont', x: 3078, y: 1254, rx: 68, ry: 52, cover: 0.66 },
+  { id: 'pierrepont', name: 'Pierrepont', x: 1598, y: 1554, rx: 62, ry: 46, cover: 0.66 },
+  { id: 'grand-pierrepont', name: 'Grand Pierrepont', x: 1628, y: 1692, rx: 64, ry: 48, cover: 0.66 },
+  { id: 'thyle', name: 'Thyle', x: 2792, y: 908, rx: 62, ry: 46, cover: 0.68 },
+];
+
+const LIGNY_URBAN_ZONES: UrbanZone[] = [
+  { id: 'ligny-village', name: 'Ligny', x: 1986, y: 1268, rx: 148, ry: 108, cover: 0.56 },
+  { id: 'st-amand', name: 'St-Amand', x: 1205, y: 1318, rx: 116, ry: 88, cover: 0.58 },
+  { id: 'st-amand-haye', name: 'St-Amand-la-Haye', x: 1138, y: 1456, rx: 92, ry: 68, cover: 0.62 },
+  { id: 'la-haye-ligny', name: 'La Haye', x: 1295, y: 1465, rx: 78, ry: 58, cover: 0.62 },
+  { id: 'wagnelee', name: 'Wagnelée', x: 848, y: 1262, rx: 72, ry: 54, cover: 0.66 },
+  { id: 'sombreffe', name: 'Sombreffe', x: 2898, y: 628, rx: 112, ry: 84, cover: 0.6 },
+  { id: 'brye', name: 'Brye', x: 1468, y: 740, rx: 96, ry: 72, cover: 0.62 },
+  { id: 'fleurus', name: 'Fleurus', x: 1742, y: 2104, rx: 132, ry: 94, cover: 0.6 },
+  { id: 'boignee', name: 'Boignée', x: 2665, y: 1212, rx: 68, ry: 52, cover: 0.66 },
+  { id: 'balatre', name: 'Balâtre', x: 2956, y: 1280, rx: 72, ry: 54, cover: 0.66 },
+  { id: 'tongrinne', name: 'Tongrinne', x: 2922, y: 1006, rx: 70, ry: 54, cover: 0.66 },
+];
+
+export function getUrbanZones(preset: MapPresetId): UrbanZone[] {
+  if (preset === 'quatre_bras') return QUATRE_BRAS_URBAN_ZONES;
+  if (preset === 'ligny') return LIGNY_URBAN_ZONES;
+  if (preset === 'waterloo') return WATERLOO_URBAN_ZONES;
+  return [];
+}
+
+export function getUrbanZoneAt(
+  x: number,
+  y: number,
+  preset: MapPresetId
+): UrbanZone | null {
+  const zones = getUrbanZones(preset);
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    const dx = (x - z.x) / z.rx;
+    const dy = (y - z.y) / z.ry;
+    if (dx * dx + dy * dy <= 1) return z;
+  }
+  return null;
+}
+
+interface FieldPatch {
   pts: Array<[number, number]>;
   color: string;
   angle: number;
   stripe: number;
-}> = [
-  {
-    pts: [[820, 560], [1070, 550], [1075, 650], [835, 665]],
-    color: 'rgba(156, 141, 79, 0.34)',
-    angle: 0.08,
-    stripe: 9,
-  },
-  {
-    pts: [[840, 678], [1065, 670], [1085, 845], [860, 860]],
-    color: 'rgba(130, 121, 69, 0.28)',
-    angle: -0.04,
-    stripe: 11,
-  },
-  {
-    pts: [[1190, 540], [1480, 558], [1465, 680], [1180, 645]],
-    color: 'rgba(164, 149, 84, 0.36)',
-    angle: 0.12,
-    stripe: 8,
-  },
-  {
-    pts: [[1188, 695], [1515, 708], [1495, 855], [1205, 840]],
-    color: 'rgba(143, 130, 74, 0.32)',
-    angle: 0.05,
-    stripe: 10,
-  },
-  {
-    pts: [[1240, 865], [1590, 882], [1565, 1020], [1235, 1002]],
-    color: 'rgba(162, 144, 80, 0.28)',
-    angle: -0.08,
-    stripe: 9,
-  },
-  {
-    pts: [[830, 875], [1120, 868], [1140, 1018], [848, 1025]],
-    color: 'rgba(150, 134, 76, 0.26)',
-    angle: 0.16,
-    stripe: 10,
-  },
-  {
-    pts: [[460, 560], [720, 545], [705, 680], [450, 695]],
-    color: 'rgba(144, 132, 76, 0.28)',
-    angle: -0.1,
-    stripe: 11,
-  },
-  {
-    pts: [[380, 820], [600, 805], [585, 980], [360, 995]],
-    color: 'rgba(132, 126, 72, 0.25)',
-    angle: 0.2,
-    stripe: 12,
-  },
-  {
-    pts: [[820, 1065], [1155, 1060], [1170, 1235], [840, 1245]],
-    color: 'rgba(145, 130, 74, 0.24)',
-    angle: 0.03,
-    stripe: 10,
-  },
-  {
-    pts: [[1265, 1070], [1535, 1085], [1520, 1260], [1270, 1250]],
-    color: 'rgba(154, 139, 78, 0.26)',
-    angle: -0.05,
-    stripe: 10,
-  },
-  {
-    pts: [[1220, 290], [1600, 315], [1580, 470], [1200, 445]],
-    color: 'rgba(158, 143, 82, 0.26)',
-    angle: 0.14,
-    stripe: 11,
-  },
-  {
-    pts: [[640, 220], [980, 200], [995, 360], [660, 385]],
-    color: 'rgba(146, 136, 78, 0.24)',
-    angle: -0.09,
-    stripe: 11,
-  },
-  {
-    pts: [[1540, 820], [1760, 815], [1755, 1015], [1530, 1005]],
-    color: 'rgba(138, 127, 72, 0.24)',
-    angle: 0.1,
-    stripe: 10,
-  },
-];
+}
 
-const WATERLOO_WOODS: Array<{
+interface WoodPatch {
   pts: Array<[number, number]>;
   density: number;
   seed: number;
   dark?: boolean;
-}> = [
-  // Forêt de Soignes (far north)
+}
+
+const WATERLOO_FIELDS: FieldPatch[] = [
+  { pts: [[820, 560], [1070, 550], [1075, 650], [835, 665]], color: 'rgba(156, 141, 79, 0.34)', angle: 0.08, stripe: 9 },
+  { pts: [[840, 678], [1065, 670], [1085, 845], [860, 860]], color: 'rgba(130, 121, 69, 0.28)', angle: -0.04, stripe: 11 },
+  { pts: [[1190, 540], [1480, 558], [1465, 680], [1180, 645]], color: 'rgba(164, 149, 84, 0.36)', angle: 0.12, stripe: 8 },
+  { pts: [[1188, 695], [1515, 708], [1495, 855], [1205, 840]], color: 'rgba(143, 130, 74, 0.32)', angle: 0.05, stripe: 10 },
+  { pts: [[1240, 865], [1590, 882], [1565, 1020], [1235, 1002]], color: 'rgba(162, 144, 80, 0.28)', angle: -0.08, stripe: 9 },
+  { pts: [[830, 875], [1120, 868], [1140, 1018], [848, 1025]], color: 'rgba(150, 134, 76, 0.26)', angle: 0.16, stripe: 10 },
+  { pts: [[460, 560], [720, 545], [705, 680], [450, 695]], color: 'rgba(144, 132, 76, 0.28)', angle: -0.1, stripe: 11 },
+  { pts: [[380, 820], [600, 805], [585, 980], [360, 995]], color: 'rgba(132, 126, 72, 0.25)', angle: 0.2, stripe: 12 },
+  { pts: [[820, 1065], [1155, 1060], [1170, 1235], [840, 1245]], color: 'rgba(145, 130, 74, 0.24)', angle: 0.03, stripe: 10 },
+  { pts: [[1265, 1070], [1535, 1085], [1520, 1260], [1270, 1250]], color: 'rgba(154, 139, 78, 0.26)', angle: -0.05, stripe: 10 },
+  { pts: [[1220, 290], [1600, 315], [1580, 470], [1200, 445]], color: 'rgba(158, 143, 82, 0.26)', angle: 0.14, stripe: 11 },
+  { pts: [[640, 220], [980, 200], [995, 360], [660, 385]], color: 'rgba(146, 136, 78, 0.24)', angle: -0.09, stripe: 11 },
+  { pts: [[1540, 820], [1760, 815], [1755, 1015], [1530, 1005]], color: 'rgba(138, 127, 72, 0.24)', angle: 0.1, stripe: 10 },
+].map((f) => ({
+  ...f,
+  pts: f.pts.map(([x, y]) => [x * S, y * S] as [number, number]),
+  stripe: Math.round(f.stripe * S),
+}));
+
+const WATERLOO_WOODS: WoodPatch[] = [
+  { pts: [[1180, -20], [1860, -20], [1820, 165], [1680, 205], [1520, 185], [1360, 210], [1240, 155], [1165, 90]], density: 0.9, seed: 101, dark: true },
+  { pts: [[180, -20], [880, -20], [820, 125], [640, 155], [420, 135], [220, 160]], density: 0.85, seed: 102, dark: true },
+  { pts: [[632, 810], [775, 808], [798, 868], [778, 932], [698, 946], [625, 916], [610, 858]], density: 1.15, seed: 202 },
+  { pts: [[1945, 795], [2165, 760], [2335, 810], [2370, 1025], [2275, 1185], [2040, 1165], [1915, 1065], [1895, 915]], density: 1.05, seed: 303, dark: true },
+  { pts: [[1865, 825], [1945, 810], [1960, 890], [1875, 905]], density: 0.95, seed: 404 },
+  { pts: [[1725, 718], [1815, 710], [1825, 768], [1735, 774]], density: 0.85, seed: 405 },
+  { pts: [[1775, 1295], [2015, 1265], [2055, 1410], [1925, 1465], [1760, 1415]], density: 0.95, seed: 505 },
+  { pts: [[40, 320], [240, 300], [275, 445], [150, 490], [30, 450]], density: 0.9, seed: 606 },
+  { pts: [[35, 840], [195, 815], [230, 995], [140, 1065], [25, 1020]], density: 0.85, seed: 607 },
+  { pts: [[1995, 195], [2290, 155], [2390, 310], [2265, 385], [2020, 350]], density: 0.9, seed: 707 },
+  { pts: [[1745, 1045], [1825, 1035], [1840, 1095], [1755, 1105]], density: 0.85, seed: 808 },
+].map((w) => ({
+  ...w,
+  pts: w.pts.map(([x, y]) => [x * S, y * S] as [number, number]),
+}));
+
+const QUATRE_BRAS_FIELDS: FieldPatch[] = [
+  { pts: [[2120, 940], [2820, 955], [2780, 1320], [2160, 1330]], color: 'rgba(162, 147, 82, 0.34)', angle: 0.08, stripe: 15 },
+  { pts: [[2210, 1430], [2920, 1420], [2950, 1790], [2240, 1810]], color: 'rgba(146, 134, 76, 0.3)', angle: -0.06, stripe: 16 },
+  { pts: [[1710, 1020], [2030, 1010], [2040, 1380], [1725, 1365]], color: 'rgba(154, 139, 78, 0.28)', angle: 0.04, stripe: 15 },
+  { pts: [[760, 1420], [1340, 1440], [1310, 1890], [720, 1860]], color: 'rgba(138, 128, 72, 0.28)', angle: -0.1, stripe: 17 },
+  { pts: [[2860, 1410], [3440, 1420], [3420, 1780], [2840, 1760]], color: 'rgba(158, 144, 80, 0.28)', angle: 0.12, stripe: 16 },
+  { pts: [[1540, 410], [2060, 420], [2050, 740], [1520, 730]], color: 'rgba(150, 138, 78, 0.26)', angle: -0.05, stripe: 16 },
+  { pts: [[2180, 430], [2740, 450], [2720, 760], [2160, 740]], color: 'rgba(142, 132, 74, 0.24)', angle: 0.09, stripe: 16 },
+  { pts: [[1680, 1760], [2090, 1750], [2070, 2120], [1660, 2100]], color: 'rgba(154, 140, 78, 0.26)', angle: 0.02, stripe: 15 },
+];
+
+const QUATRE_BRAS_WOODS: WoodPatch[] = [
+  // Famous Bois de Bossu (huge western woodland dominating Quatre Bras)
   {
     pts: [
-      [1180, -20], [1860, -20], [1820, 165], [1680, 205],
-      [1520, 185], [1360, 210], [1240, 155], [1165, 90],
+      [1120, 895], [1545, 860], [1665, 985], [1695, 1185], [1645, 1415],
+      [1520, 1525], [1340, 1510], [1180, 1410], [1085, 1235], [1075, 1045],
     ],
-    density: 1.0,
-    seed: 101,
+    density: 1.1,
+    seed: 901,
     dark: true,
   },
-  {
-    pts: [[180, -20], [880, -20], [820, 125], [640, 155], [420, 135], [220, 160]],
-    density: 0.9,
-    seed: 102,
-    dark: true,
-  },
-  // Hougoumont Wood (iconic southern wood behind the château)
-  {
-    pts: [
-      [632, 810], [775, 808], [798, 868], [778, 932],
-      [698, 946], [625, 916], [610, 858],
-    ],
-    density: 1.25,
-    seed: 202,
-  },
-  // Bois de Paris (Prussian entry woodland)
-  {
-    pts: [
-      [1945, 795], [2165, 760], [2335, 810], [2370, 1025],
-      [2275, 1185], [2040, 1165], [1915, 1065], [1895, 915],
-    ],
-    density: 1.15,
-    seed: 303,
-    dark: true,
-  },
-  // Frischermont copse
-  {
-    pts: [[1865, 825], [1945, 810], [1960, 890], [1875, 905]],
-    density: 1.0,
-    seed: 404,
-  },
-  // Smohain / Papelotte hedge grove
-  {
-    pts: [[1725, 718], [1815, 710], [1825, 768], [1735, 774]],
-    density: 0.9,
-    seed: 405,
-  },
-  // Bois de Chantelet (SE near Plancenoit)
-  {
-    pts: [[1775, 1295], [2015, 1265], [2055, 1410], [1925, 1465], [1760, 1415]],
-    density: 1.0,
-    seed: 505,
-  },
-  // Western small woods near Braine-l'Alleud
-  {
-    pts: [[40, 320], [240, 300], [275, 445], [150, 490], [30, 450]],
-    density: 0.95,
-    seed: 606,
-  },
-  {
-    pts: [[35, 840], [195, 815], [230, 995], [140, 1065], [25, 1020]],
-    density: 0.9,
-    seed: 607,
-  },
-  // NE small woods near Ohain
-  {
-    pts: [[1995, 195], [2290, 155], [2390, 310], [2265, 385], [2020, 350]],
-    density: 0.95,
-    seed: 707,
-  },
-  // Small copse near Plancenoit north-east
-  {
-    pts: [[1745, 1045], [1825, 1035], [1840, 1095], [1755, 1105]],
-    density: 0.9,
-    seed: 808,
-  },
+  // Bois de la Hutte / Delhutte (southeast flank)
+  { pts: [[2920, 1760], [3360, 1720], [3440, 1980], [3260, 2180], [2890, 2120]], density: 0.95, seed: 902, dark: true },
+  // Small northern Thyle copse
+  { pts: [[2950, 710], [3180, 690], [3240, 860], [2980, 890]], density: 0.9, seed: 903 },
+  // Western fringe wood beyond Nivelles road
+  { pts: [[180, 990], [560, 960], [610, 1290], [420, 1420], [140, 1340]], density: 0.9, seed: 904, dark: true },
+  // Piraumont hedge wood
+  { pts: [[3120, 1240], [3360, 1210], [3400, 1380], [3140, 1410]], density: 0.9, seed: 905 },
+  // Southern woods near Frasnes
+  { pts: [[1480, 2140], [1920, 2110], [1960, 2380], [1460, 2390]], density: 0.85, seed: 906 },
+];
+
+const LIGNY_FIELDS: FieldPatch[] = [
+  { pts: [[1560, 780], [2180, 760], [2140, 1080], [1540, 1110]], color: 'rgba(162, 146, 80, 0.34)', angle: -0.06, stripe: 15 },
+  { pts: [[2240, 740], [2780, 720], [2760, 1010], [2220, 1020]], color: 'rgba(150, 138, 76, 0.3)', angle: 0.09, stripe: 16 },
+  { pts: [[1380, 1490], [1960, 1470], [1940, 1860], [1360, 1890]], color: 'rgba(160, 144, 80, 0.32)', angle: 0.05, stripe: 15 },
+  { pts: [[2080, 1380], [2680, 1360], [2640, 1790], [2060, 1810]], color: 'rgba(148, 135, 76, 0.3)', angle: -0.08, stripe: 16 },
+  { pts: [[620, 860], [1160, 840], [1140, 1160], [600, 1180]], color: 'rgba(146, 134, 76, 0.28)', angle: 0.12, stripe: 16 },
+  { pts: [[2840, 1380], [3440, 1360], [3410, 1780], [2820, 1800]], color: 'rgba(152, 138, 78, 0.26)', angle: 0.06, stripe: 16 },
+  { pts: [[1680, 320], [2380, 310], [2360, 620], [1660, 630]], color: 'rgba(154, 142, 82, 0.24)', angle: -0.04, stripe: 16 },
+];
+
+const LIGNY_WOODS: WoodPatch[] = [
+  { pts: [[160, 1580], [640, 1520], [720, 1860], [520, 2060], [140, 1980]], density: 0.95, seed: 1201, dark: true },
+  { pts: [[840, 1620], [1080, 1600], [1120, 1790], [860, 1820]], density: 0.9, seed: 1202 },
+  { pts: [[3180, 1420], [3580, 1380], [3680, 1680], [3420, 1820], [3160, 1720]], density: 0.95, seed: 1203, dark: true },
+  { pts: [[250, 220], [780, 190], [820, 480], [540, 560], [210, 490]], density: 0.9, seed: 1204, dark: true },
+  { pts: [[3220, 180], [3740, 160], [3820, 460], [3480, 560], [3200, 440]], density: 0.9, seed: 1205, dark: true },
 ];
 
 function traceSmoothPolygon(
@@ -386,10 +461,42 @@ function tracePolyline(
   ctx.lineTo(last[0], last[1]);
 }
 
-function drawWoodland(
-  ctx: CanvasRenderingContext2D,
-  wood: (typeof WATERLOO_WOODS)[number]
-): void {
+function drawFields(ctx: CanvasRenderingContext2D, fields: FieldPatch[]): void {
+  for (const f of fields) {
+    ctx.save();
+    traceSmoothPolygon(ctx, f.pts);
+    ctx.fillStyle = f.color;
+    ctx.fill();
+    ctx.clip();
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [px, py] of f.pts) {
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate(f.angle);
+    ctx.strokeStyle = 'rgba(72, 64, 34, 0.12)';
+    ctx.lineWidth = 2;
+    const span = Math.max(maxX - minX, maxY - minY) + 120;
+    for (let sy = -span / 2; sy <= span / 2; sy += f.stripe) {
+      ctx.beginPath();
+      ctx.moveTo(-span / 2, sy);
+      ctx.lineTo(span / 2, sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawWoodland(ctx: CanvasRenderingContext2D, wood: WoodPatch): void {
   const rand = mulberry32(wood.seed);
   let minX = Infinity;
   let minY = Infinity;
@@ -402,49 +509,37 @@ function drawWoodland(
     if (y > maxY) maxY = y;
   }
 
-  // Soft cast ground shadow to SE
   ctx.save();
-  ctx.translate(9, 11);
+  ctx.translate(12, 14);
   traceSmoothPolygon(ctx, wood.pts);
   ctx.fillStyle = 'rgba(18, 22, 13, 0.36)';
   ctx.fill();
   ctx.restore();
 
-  // Base woodland floor canopy
   traceSmoothPolygon(ctx, wood.pts);
   ctx.fillStyle = wood.dark ? '#2b3a24' : '#35462b';
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(20, 28, 15, 0.45)';
   ctx.stroke();
 
-  // Layered painterly tree crowns
   const area = (maxX - minX) * (maxY - minY);
-  const count = Math.floor((area / 420) * wood.density);
+  const count = Math.min(720, Math.floor((area / 1200) * wood.density));
   const trees: Array<{ x: number; y: number; r: number; tone: number }> = [];
   for (let i = 0; i < count; i++) {
     const tx = minX + rand() * (maxX - minX);
     const ty = minY + rand() * (maxY - minY);
     if (!pointInPolygon(tx, ty, wood.pts)) continue;
-    trees.push({
-      x: tx,
-      y: ty,
-      r: 7 + rand() * 11,
-      tone: rand(),
-    });
+    trees.push({ x: tx, y: ty, r: 10 + rand() * 15, tone: rand() });
   }
 
-  // Dark underside crowns
   for (const t of trees) {
     ctx.beginPath();
-    ctx.arc(t.x + 2.5, t.y + 3, t.r, 0, Math.PI * 2);
-    ctx.fillStyle = wood.dark
-      ? 'rgba(19, 27, 15, 0.55)'
-      : 'rgba(24, 34, 19, 0.5)';
+    ctx.arc(t.x + 3.5, t.y + 4, t.r, 0, Math.PI * 2);
+    ctx.fillStyle = wood.dark ? 'rgba(19, 27, 15, 0.52)' : 'rgba(24, 34, 19, 0.48)';
     ctx.fill();
   }
 
-  // Mid canopy tufts
   const palette = wood.dark
     ? ['#314328', '#394d2e', '#2c3c24', '#405434']
     : ['#3c5031', '#475c38', '#35472a', '#4f653e'];
@@ -455,14 +550,11 @@ function drawWoodland(
     ctx.fill();
   }
 
-  // Sunlit NW crown highlights
   for (const t of trees) {
     if (t.tone < 0.35) continue;
     ctx.beginPath();
     ctx.arc(t.x - t.r * 0.28, t.y - t.r * 0.28, t.r * 0.48, 0, Math.PI * 2);
-    ctx.fillStyle = wood.dark
-      ? 'rgba(98, 120, 74, 0.28)'
-      : 'rgba(118, 139, 86, 0.34)';
+    ctx.fillStyle = wood.dark ? 'rgba(98, 120, 74, 0.28)' : 'rgba(118, 139, 86, 0.34)';
     ctx.fill();
   }
 }
@@ -478,24 +570,24 @@ function drawOrchard(
   ctx.fillStyle = 'rgba(72, 92, 52, 0.48)';
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = 'rgba(42, 52, 32, 0.6)';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 2.2;
   ctx.strokeRect(x, y, w, h);
-  const cols = Math.max(3, Math.floor(w / 14));
-  const rows = Math.max(2, Math.floor(h / 14));
+  const cols = Math.max(3, Math.floor(w / 22));
+  const rows = Math.max(2, Math.floor(h / 22));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const tx = x + ((c + 0.5) * w) / cols;
       const ty = y + ((r + 0.5) * h) / rows;
       ctx.beginPath();
-      ctx.arc(tx + 1, ty + 1.5, 4, 0, Math.PI * 2);
+      ctx.arc(tx + 1.5, ty + 2, 6, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(20, 28, 14, 0.45)';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(tx, ty, 3.8, 0, Math.PI * 2);
+      ctx.arc(tx, ty, 5.6, 0, Math.PI * 2);
       ctx.fillStyle = '#4b6137';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(tx - 1, ty - 1, 1.8, 0, Math.PI * 2);
+      ctx.arc(tx - 1.5, ty - 1.5, 2.5, 0, Math.PI * 2);
       ctx.fillStyle = '#6c854e';
       ctx.fill();
     }
@@ -515,248 +607,594 @@ function drawBuildingRect(
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  // Shadow
-  ctx.fillStyle = 'rgba(15, 16, 12, 0.52)';
-  ctx.fillRect(-w / 2 + 2.5, -h / 2 + 3, w, h);
-  // Stone base / roof
+  // Cast ground shadow
+  ctx.fillStyle = 'rgba(15, 16, 12, 0.56)';
+  ctx.fillRect(-w / 2 + 3.2, -h / 2 + 3.8, w, h);
+  // Roof base
   ctx.fillStyle = roofColor;
   ctx.fillRect(-w / 2, -h / 2, w, h);
-  // Lit ridge highlight
-  ctx.fillStyle = 'rgba(235, 192, 162, 0.25)';
-  ctx.fillRect(-w / 2, -h / 2, w, h * 0.42);
-  ctx.strokeStyle = '#2d1c15';
-  ctx.lineWidth = 1;
+  // Sunlit pitched-roof facet (NW light)
+  ctx.fillStyle = 'rgba(242, 204, 174, 0.28)';
+  ctx.fillRect(-w / 2, -h / 2, w, h * 0.45);
+  // Shaded lower roof slope
+  ctx.fillStyle = 'rgba(28, 14, 10, 0.24)';
+  ctx.fillRect(-w / 2, h * 0.04, w, h * 0.46);
+  // Crisp roof ridge line
+  ctx.strokeStyle = 'rgba(255, 232, 208, 0.34)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 1.5, 0);
+  ctx.lineTo(w / 2 - 1.5, 0);
+  ctx.stroke();
+  // Dark masonry outline
+  ctx.strokeStyle = '#241610';
+  ctx.lineWidth = 1.4;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
   ctx.restore();
 }
 
+function drawChurch(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  angle = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  // Graveyard / stone terrace
+  ctx.fillStyle = 'rgba(148, 138, 114, 0.58)';
+  ctx.fillRect(-20, -16, 40, 32);
+  ctx.strokeStyle = 'rgba(48, 40, 30, 0.72)';
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(-20, -16, 40, 32);
+  // Cruciform slate nave + transept
+  drawBuildingRect(ctx, 0, 0, 26, 12, 0, '#515c69');
+  drawBuildingRect(ctx, 2, 0, 11, 22, 0, '#495360');
+  // Bell tower spire
+  ctx.fillStyle = 'rgba(12, 14, 12, 0.6)';
+  ctx.fillRect(-10, -4, 12, 12);
+  ctx.fillStyle = '#d4cab6';
+  ctx.fillRect(-12, -6, 11, 11);
+  ctx.strokeStyle = '#25211a';
+  ctx.lineWidth = 1.3;
+  ctx.strokeRect(-12, -6, 11, 11);
+  ctx.fillStyle = '#38414d';
+  ctx.beginPath();
+  ctx.moveTo(-6.5, -0.5);
+  ctx.lineTo(-11, -5);
+  ctx.lineTo(-2, -5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawVillageGround(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  angle = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const g = ctx.createRadialGradient(0, 0, Math.min(rx, ry) * 0.12, 0, 0, Math.max(rx, ry));
+  g.addColorStop(0, 'rgba(148, 134, 102, 0.52)');
+  g.addColorStop(0.62, 'rgba(116, 104, 76, 0.28)');
+  g.addColorStop(1, 'rgba(92, 82, 58, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStoneWall(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(42, 34, 24, 0.78)';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.strokeStyle = '#cbc1aa';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawStream(ctx: CanvasRenderingContext2D, pts: Array<[number, number]>, width = 9): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  tracePolyline(ctx, pts);
+  ctx.strokeStyle = 'rgba(46, 62, 42, 0.45)';
+  ctx.lineWidth = width * 2.3;
+  ctx.stroke();
+  ctx.strokeStyle = '#4e6f7c';
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(148, 184, 198, 0.45)';
+  ctx.lineWidth = width * 0.3;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRoad(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<[number, number]>,
+  width = 11,
+  highway = false,
+  dashedHedge = false
+): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  tracePolyline(ctx, pts);
+  ctx.strokeStyle = highway ? 'rgba(46, 37, 25, 0.78)' : 'rgba(54, 44, 30, 0.55)';
+  ctx.lineWidth = width * 1.7;
+  ctx.stroke();
+  ctx.strokeStyle = highway ? '#c9b78f' : '#a89670';
+  ctx.lineWidth = width;
+  ctx.stroke();
+  if (highway) {
+    ctx.strokeStyle = 'rgba(228, 216, 188, 0.45)';
+    ctx.lineWidth = width * 0.24;
+    ctx.stroke();
+  }
+  if (dashedHedge) {
+    ctx.setLineDash([6, 14]);
+    ctx.strokeStyle = 'rgba(38, 52, 26, 0.55)';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawWaterlooBuildings(ctx: CanvasRenderingContext2D): void {
-  // Château d'Hougoumont (walled farm + walled garden + orchard!)
-  drawOrchard(ctx, 768, 742, 68, 56);
-  // Walled formal garden
+  // Hougoumont chateau complex, walled garden, courtyard, chapel & great orchard
+  drawVillageGround(ctx, 706 * S, 770 * S, 76 * S, 56 * S, 0.04);
+  drawOrchard(ctx, 768 * S, 742 * S, 70 * S, 56 * S);
+  drawOrchard(ctx, 646 * S, 742 * S, 26 * S, 52 * S);
   ctx.save();
   ctx.fillStyle = '#738252';
-  ctx.fillRect(720, 748, 46, 48);
+  ctx.fillRect(720 * S, 748 * S, 46 * S, 48 * S);
   ctx.strokeStyle = '#c8beaa';
-  ctx.lineWidth = 2.2;
-  ctx.strokeRect(720, 748, 46, 48);
-  // Courtyard
+  ctx.lineWidth = 3.2;
+  ctx.strokeRect(720 * S, 748 * S, 46 * S, 48 * S);
   ctx.fillStyle = '#b9ae95';
-  ctx.fillRect(674, 748, 46, 48);
+  ctx.fillRect(674 * S, 748 * S, 46 * S, 48 * S);
   ctx.strokeStyle = '#403429';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(674, 748, 46, 48);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(674 * S, 748 * S, 46 * S, 48 * S);
   ctx.restore();
-  drawBuildingRect(ctx, 697, 753, 42, 9, 0, '#9e4730');
-  drawBuildingRect(ctx, 680, 774, 10, 38, 0, '#8d3f2a');
-  drawBuildingRect(ctx, 714, 772, 11, 34, 0, '#a64d36');
-  drawBuildingRect(ctx, 697, 791, 24, 9, 0, '#8d3f2a');
+  drawBuildingRect(ctx, 697 * S, 753 * S, 42 * S, 9 * S, 0, '#9e4730');
+  drawBuildingRect(ctx, 680 * S, 774 * S, 10 * S, 38 * S, 0, '#8d3f2a');
+  drawBuildingRect(ctx, 714 * S, 772 * S, 11 * S, 34 * S, 0, '#a64d36');
+  drawBuildingRect(ctx, 697 * S, 791 * S, 24 * S, 9 * S, 0, '#8d3f2a');
+  drawBuildingRect(ctx, 696 * S, 771 * S, 10 * S, 8 * S, 0, '#c6bba5');
+  drawStoneWall(ctx, 722 * S, 772 * S, 764 * S, 772 * S);
+  drawStoneWall(ctx, 743 * S, 750 * S, 743 * S, 794 * S);
 
-  // La Haye Sainte (walled quadrangle west of Brussels road)
-  drawOrchard(ctx, 1094, 704, 34, 24);
+  // La Haye Sainte fortified farmstead & orchard
+  drawVillageGround(ctx, 1112 * S, 688 * S, 44 * S, 38 * S);
+  drawOrchard(ctx, 1094 * S, 704 * S, 36 * S, 24 * S);
   ctx.save();
-  ctx.fillStyle = '#b9ae95';
-  ctx.fillRect(1096, 672, 32, 30);
+  ctx.fillStyle = '#c0b49c';
+  ctx.fillRect(1096 * S, 672 * S, 32 * S, 30 * S);
   ctx.strokeStyle = '#3b3026';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1096, 672, 32, 30);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1096 * S, 672 * S, 32 * S, 30 * S);
   ctx.restore();
-  drawBuildingRect(ctx, 1112, 676, 28, 7, 0, '#a14831');
-  drawBuildingRect(ctx, 1100, 688, 7, 22, 0, '#8e3f2b');
-  drawBuildingRect(ctx, 1124, 687, 7, 20, 0, '#9d4630');
-  // Small sandpit east of road
+  drawBuildingRect(ctx, 1112 * S, 676 * S, 28 * S, 7 * S, 0, '#a14831');
+  drawBuildingRect(ctx, 1100 * S, 688 * S, 7 * S, 22 * S, 0, '#8e3f2b');
+  drawBuildingRect(ctx, 1124 * S, 687 * S, 7 * S, 20 * S, 0, '#9d4630');
+  drawBuildingRect(ctx, 1112 * S, 698 * S, 20 * S, 6 * S, 0, '#93412d');
+
+  // Sandpit
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(1172, 668, 16, 11, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(1172 * S, 668 * S, 16 * S, 11 * S, 0.2, 0, Math.PI * 2);
   ctx.fillStyle = '#b69f6f';
   ctx.fill();
   ctx.strokeStyle = 'rgba(72, 58, 34, 0.65)';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
-  // La Belle Alliance
-  drawBuildingRect(ctx, 1200, 1030, 18, 10, 0.04, '#a64e36');
-  drawBuildingRect(ctx, 1203, 1044, 14, 9, 0.04, '#8c3f2b');
-  drawBuildingRect(ctx, 1179, 1037, 11, 8, 0.04, '#9a4630');
+  // La Belle Alliance inn & outbuildings
+  drawVillageGround(ctx, 1196 * S, 1038 * S, 34 * S, 24 * S);
+  drawBuildingRect(ctx, 1200 * S, 1030 * S, 18 * S, 10 * S, 0.04, '#a64e36');
+  drawBuildingRect(ctx, 1203 * S, 1044 * S, 14 * S, 9 * S, 0.04, '#8c3f2b');
+  drawBuildingRect(ctx, 1179 * S, 1037 * S, 11 * S, 8 * S, 0.04, '#9a4630');
+  drawBuildingRect(ctx, 1218 * S, 1038 * S, 10 * S, 7 * S, 0.04, '#a24a32');
 
-  // Papelotte, La Haye, Smohain, Frischermont
-  drawOrchard(ctx, 1582, 712, 30, 18);
-  drawBuildingRect(ctx, 1596, 702, 22, 12, -0.05);
-  drawBuildingRect(ctx, 1690, 714, 18, 10, 0.06);
-  drawBuildingRect(ctx, 1702, 724, 13, 8, 0.06);
-  drawBuildingRect(ctx, 1796, 678, 14, 9, -0.1);
-  drawBuildingRect(ctx, 1815, 674, 12, 8, 0.08);
-  drawBuildingRect(ctx, 1810, 689, 13, 8, 0);
-  drawBuildingRect(ctx, 1836, 822, 20, 12, -0.12);
-  drawBuildingRect(ctx, 1852, 834, 12, 8, 0.08);
+  // Papelotte, La Haye, Smohain & Frischermont eastern farm belt
+  drawVillageGround(ctx, 1598 * S, 704 * S, 36 * S, 26 * S);
+  drawOrchard(ctx, 1582 * S, 712 * S, 32 * S, 18 * S);
+  drawBuildingRect(ctx, 1596 * S, 700 * S, 22 * S, 11 * S, -0.05);
+  drawBuildingRect(ctx, 1582 * S, 704 * S, 10 * S, 14 * S, 0.02, '#8d3f2a');
+  drawBuildingRect(ctx, 1612 * S, 706 * S, 12 * S, 8 * S, -0.08, '#a64d36');
 
-  // Plancenoit village cluster (with church)
-  const plancenoit: Array<[number, number, number, number, number]> = [
-    [1640, 1130, 16, 9, 0.2],
-    [1662, 1126, 14, 9, -0.1],
-    [1682, 1138, 15, 9, 0.3],
-    [1632, 1148, 14, 9, -0.15],
-    [1675, 1158, 16, 10, 0.1],
-    [1650, 1166, 14, 9, -0.05],
-    [1622, 1164, 12, 8, 0.25],
-    [1695, 1152, 12, 8, -0.2],
+  drawVillageGround(ctx, 1698 * S, 718 * S, 34 * S, 24 * S);
+  drawBuildingRect(ctx, 1690 * S, 714 * S, 18 * S, 10 * S, 0.06);
+  drawBuildingRect(ctx, 1702 * S, 724 * S, 14 * S, 8 * S, 0.06);
+  drawBuildingRect(ctx, 1712 * S, 712 * S, 12 * S, 8 * S, -0.04, '#8e3f2b');
+
+  drawVillageGround(ctx, 1808 * S, 682 * S, 38 * S, 26 * S);
+  drawBuildingRect(ctx, 1796 * S, 678 * S, 14 * S, 9 * S, -0.1);
+  drawBuildingRect(ctx, 1815 * S, 674 * S, 12 * S, 8 * S, 0.08);
+  drawBuildingRect(ctx, 1810 * S, 689 * S, 13 * S, 8 * S, 0);
+  drawBuildingRect(ctx, 1790 * S, 690 * S, 11 * S, 7 * S, 0.14, '#8d3f2a');
+  drawBuildingRect(ctx, 1828 * S, 684 * S, 12 * S, 8 * S, -0.08, '#a34c34');
+
+  drawVillageGround(ctx, 1844 * S, 830 * S, 36 * S, 26 * S);
+  drawOrchard(ctx, 1816 * S, 832 * S, 26 * S, 18 * S);
+  drawBuildingRect(ctx, 1836 * S, 822 * S, 20 * S, 12 * S, -0.12);
+  drawBuildingRect(ctx, 1852 * S, 834 * S, 12 * S, 8 * S, 0.08);
+  drawBuildingRect(ctx, 1858 * S, 820 * S, 12 * S, 8 * S, -0.04, '#8f402c');
+
+  // Plancenoit dense town cluster with church, lanes & orchards (major urban battleground)
+  drawVillageGround(ctx, 1658 * S, 1152 * S, 84 * S, 58 * S, -0.06);
+  drawOrchard(ctx, 1608 * S, 1118 * S, 28 * S, 22 * S);
+  drawOrchard(ctx, 1692 * S, 1166 * S, 30 * S, 20 * S);
+  const plancenoit: Array<[number, number, number, number, number, string?]> = [
+    [1640, 1130, 16, 9, 0.2], [1662, 1126, 14, 9, -0.1, '#a64f38'], [1682, 1138, 15, 9, 0.3],
+    [1632, 1148, 14, 9, -0.15, '#8d3f2a'], [1675, 1158, 16, 10, 0.1], [1650, 1166, 14, 9, -0.05],
+    [1622, 1164, 12, 8, 0.25], [1695, 1152, 12, 8, -0.2, '#a34c34'],
+    [1618, 1144, 14, 8, 0.12, '#92412c'], [1638, 1178, 15, 9, -0.08],
+    [1668, 1176, 16, 9, 0.06, '#a54e37'], [1696, 1130, 14, 8, 0.18, '#8d3f2a'],
+    [1708, 1144, 12, 8, -0.12], [1648, 1118, 14, 8, 0.05, '#9d4630'],
+    [1674, 1120, 13, 8, -0.1], [1614, 1156, 11, 7, 0.04, '#8d3f2a'],
+    [1686, 1166, 13, 8, 0.16], [1626, 1176, 13, 8, -0.14],
   ];
-  for (const [bx, by, bw, bh, ba] of plancenoit) {
-    drawBuildingRect(ctx, bx, by, bw, bh, ba);
+  for (const [bx, by, bw, bh, ba, col] of plancenoit) {
+    drawBuildingRect(ctx, bx * S, by * S, bw * S, bh * S, ba, col);
   }
-  // Plancenoit church steeple (slate roof)
-  drawBuildingRect(ctx, 1656, 1145, 14, 18, 0.05, '#596370');
-  drawBuildingRect(ctx, 1656, 1145, 7, 7, 0.05, '#d6ccb8');
+  drawChurch(ctx, 1658 * S, 1148 * S, 1.12, 0.05);
 
-  // Mont-Saint-Jean
-  const msj: Array<[number, number, number, number, number]> = [
-    [1066, 278, 18, 10, 0.05],
-    [1100, 275, 16, 10, -0.04],
-    [1072, 298, 22, 11, 0.02],
-    [1106, 296, 15, 10, 0.08],
-    [1086, 316, 16, 9, -0.05],
+  // Mont-Saint-Jean village cluster
+  drawVillageGround(ctx, 1088 * S, 296 * S, 56 * S, 42 * S);
+  const msj: Array<[number, number, number, number, number, string?]> = [
+    [1066, 278, 18, 10, 0.05], [1100, 275, 16, 10, -0.04, '#a64d36'],
+    [1072, 298, 22, 11, 0.02], [1106, 296, 15, 10, 0.08, '#8d3f2a'], [1086, 316, 16, 9, -0.05],
+    [1054, 292, 14, 9, 0.12], [1114, 314, 14, 8, -0.06], [1072, 318, 12, 8, 0.04],
+    [1102, 258, 14, 8, 0.06, '#93412d'], [1074, 260, 14, 9, -0.04],
   ];
-  for (const [bx, by, bw, bh, ba] of msj) {
-    drawBuildingRect(ctx, bx, by, bw, bh, ba);
+  for (const [bx, by, bw, bh, ba, col] of msj) {
+    drawBuildingRect(ctx, bx * S, by * S, bw * S, bh * S, ba, col);
   }
 
   // Merbe-Braine
-  drawBuildingRect(ctx, 648, 434, 15, 9, 0.1);
-  drawBuildingRect(ctx, 668, 438, 14, 8, -0.08);
-  drawBuildingRect(ctx, 656, 449, 13, 8, 0.04);
+  drawVillageGround(ctx, 658 * S, 440 * S, 36 * S, 26 * S);
+  drawBuildingRect(ctx, 648 * S, 434 * S, 15 * S, 9 * S, 0.1);
+  drawBuildingRect(ctx, 668 * S, 438 * S, 14 * S, 8 * S, -0.08);
+  drawBuildingRect(ctx, 656 * S, 449 * S, 13 * S, 8 * S, 0.04);
+  drawBuildingRect(ctx, 636 * S, 445 * S, 12 * S, 8 * S, -0.06, '#8d3f2a');
+  drawBuildingRect(ctx, 678 * S, 450 * S, 12 * S, 8 * S, 0.08, '#a64d36');
 
-  // Braine-l'Alleud
-  const braine: Array<[number, number, number, number, number]> = [
-    [255, 594, 18, 10, 0.1],
-    [278, 590, 16, 10, -0.05],
-    [300, 600, 15, 9, 0.2],
-    [262, 614, 16, 10, -0.1],
-    [286, 616, 18, 10, 0.05],
-    [274, 632, 15, 9, 0.12],
-    [244, 610, 13, 8, -0.15],
+  // Braine-l'Alleud town cluster with church
+  drawVillageGround(ctx, 274 * S, 612 * S, 70 * S, 48 * S, -0.04);
+  const braine: Array<[number, number, number, number, number, string?]> = [
+    [255, 594, 18, 10, 0.1], [278, 590, 16, 10, -0.05], [300, 600, 15, 9, 0.2, '#a64d36'],
+    [262, 614, 16, 10, -0.1, '#8d3f2a'], [286, 616, 18, 10, 0.05], [274, 632, 15, 9, 0.12],
+    [244, 610, 13, 8, -0.15], [312, 618, 15, 9, 0.08], [298, 634, 14, 8, -0.06, '#8d3f2a'],
+    [246, 628, 14, 8, 0.14, '#a24a32'], [266, 578, 15, 9, -0.04],
   ];
-  for (const [bx, by, bw, bh, ba] of braine) {
-    drawBuildingRect(ctx, bx, by, bw, bh, ba);
+  for (const [bx, by, bw, bh, ba, col] of braine) {
+    drawBuildingRect(ctx, bx * S, by * S, bw * S, bh * S, ba, col);
   }
+  drawChurch(ctx, 278 * S, 608 * S, 1.05, 0.02);
 
-  // Mon Plaisir, Rossomme, Le Caillou
-  drawBuildingRect(ctx, 642, 1034, 18, 10, -0.06);
-  drawBuildingRect(ctx, 654, 1046, 12, 8, 0.1);
-  drawBuildingRect(ctx, 1218, 1278, 19, 11, 0.03);
-  drawBuildingRect(ctx, 1236, 1288, 12, 8, -0.05);
-  drawBuildingRect(ctx, 1242, 1428, 18, 10, 0.04);
-  drawBuildingRect(ctx, 1254, 1440, 12, 8, 0.04);
+  // Mon Plaisir, Rossomme & Le Caillou
+  drawBuildingRect(ctx, 642 * S, 1034 * S, 18 * S, 10 * S, -0.06);
+  drawBuildingRect(ctx, 654 * S, 1046 * S, 12 * S, 8 * S, 0.1);
+  drawBuildingRect(ctx, 1218 * S, 1278 * S, 19 * S, 11 * S, 0.03);
+  drawBuildingRect(ctx, 1236 * S, 1288 * S, 12 * S, 8 * S, -0.05);
+  drawBuildingRect(ctx, 1242 * S, 1428 * S, 18 * S, 10 * S, 0.04);
+  drawBuildingRect(ctx, 1254 * S, 1440 * S, 12 * S, 8 * S, 0.04);
 }
 
 function drawWaterlooRoadsAndStreams(ctx: CanvasRenderingContext2D): void {
-  // Smohain & Lasne streams
-  const streams: Array<Array<[number, number]>> = [
-    [[1545, 725], [1660, 718], [1765, 704], [1885, 745], [2020, 726], [2185, 690], [2410, 642]],
-    [[1685, 1170], [1795, 1205], [1935, 1250], [2120, 1288], [2410, 1255]],
-  ];
-  for (const s of streams) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    tracePolyline(ctx, s);
-    ctx.strokeStyle = 'rgba(46, 62, 42, 0.45)';
-    ctx.lineWidth = 13;
-    ctx.stroke();
-    ctx.strokeStyle = '#4e6f7c';
-    ctx.lineWidth = 5.5;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(148, 184, 198, 0.45)';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawStream(
+    ctx,
+    [[1545, 725], [1660, 718], [1765, 704], [1885, 745], [2020, 726], [2185, 690], [2410, 642]].map(
+      ([x, y]) => [x * S, y * S]
+    ),
+    9
+  );
+  drawStream(
+    ctx,
+    [[1685, 1170], [1795, 1205], [1935, 1250], [2120, 1288], [2410, 1255]].map(
+      ([x, y]) => [x * S, y * S]
+    ),
+    9
+  );
 
-  // Country lanes / minor tracks
   const tracks: Array<Array<[number, number]>> = [
-    // Hougoumont access lanes
     [[540, 690], [674, 754]],
     [[674, 796], [648, 1030]],
     [[800, 770], [950, 675], [1096, 682]],
-    // Plancenoit lanes
     [[1204, 1046], [1395, 1095], [1635, 1142]],
     [[1668, 1148], [1875, 1120], [2040, 1015], [2200, 810], [2280, 680], [2410, 610]],
     [[1652, 1168], [1565, 1345], [1510, 1510]],
     [[1480, 535], [1588, 692], [1690, 710], [1830, 818], [1885, 960], [1685, 1132]],
-    // Braine-l'Alleud lane
     [[275, 610], [510, 560], [655, 442], [900, 420], [1065, 315]],
   ];
   for (const t of tracks) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    tracePolyline(ctx, t);
-    ctx.strokeStyle = 'rgba(62, 50, 34, 0.5)';
-    ctx.lineWidth = 6.5;
-    ctx.stroke();
-    ctx.strokeStyle = '#9c8a66';
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
-    ctx.restore();
+    drawRoad(ctx, t.map(([x, y]) => [x * S, y * S]), 5.5, false);
   }
 
-  // Ohain Sunken Road (distinct hedged/banked crest road)
-  const ohain: Array<[number, number]> = [
-    [-10, 520], [240, 512], [580, 506], [890, 508], [1124, 516],
-    [1385, 530], [1615, 548], [1855, 562], [2120, 516], [2410, 476],
-  ];
+  drawRoad(
+    ctx,
+    [[-10, 520], [240, 512], [580, 506], [890, 508], [1124, 516], [1385, 530], [1615, 548], [1855, 562], [2120, 516], [2410, 476]].map(
+      ([x, y]) => [x * S, y * S]
+    ),
+    8.5,
+    false,
+    true
+  );
+  drawRoad(
+    ctx,
+    [[1078, 326], [890, 470], [670, 610], [490, 745], [355, 985], [240, 1260], [148, 1510]].map(
+      ([x, y]) => [x * S, y * S]
+    ),
+    10.5,
+    true
+  );
+  drawRoad(
+    ctx,
+    [[1078, -10], [1086, 290], [1124, 516], [1142, 685], [1168, 865], [1190, 1035], [1210, 1278], [1232, 1510]].map(
+      ([x, y]) => [x * S, y * S]
+    ),
+    13.5,
+    true
+  );
+}
+
+function drawQuatreBrasTerrain(ctx: CanvasRenderingContext2D): void {
+  drawFields(ctx, QUATRE_BRAS_FIELDS);
+
+  // Damp stream corridor & Materne pond
+  drawStream(ctx, [[1540, 1495], [1880, 1440], [2160, 1390], [2420, 1315], [2780, 1185], [3120, 1090], [3620, 990]], 8);
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  tracePolyline(ctx, ohain);
-  ctx.strokeStyle = 'rgba(42, 48, 28, 0.65)';
-  ctx.lineWidth = 11.5;
-  ctx.stroke();
-  ctx.strokeStyle = '#b19c73';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  // Subtle hedge ticks along central stretch
-  ctx.setLineDash([4, 9]);
-  ctx.strokeStyle = 'rgba(38, 52, 26, 0.55)';
-  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(2390, 1310, 46, 26, -0.25, 0, Math.PI * 2);
+  ctx.fillStyle = '#4e6f7c';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(34, 48, 36, 0.7)';
+  ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
 
-  // Nivelles paved road (SW branch)
-  const nivelles: Array<[number, number]> = [
-    [1078, 326], [890, 470], [670, 610], [490, 745], [355, 985], [240, 1260], [148, 1510],
-  ];
+  // Iconic crossroads paved highways (Brussels–Charleroi & Nivelles–Namur!)
+  drawRoad(ctx, [[2030, -20], [2040, 860], [2080, 1360], [2120, 1980], [2160, 2520]], 14, true);
+  drawRoad(ctx, [[-20, 855], [760, 880], [1480, 865], [2040, 860], [2820, 945], [3580, 1045], [4020, 1110]], 13.5, true);
+  // Secondary tracks
+  drawRoad(ctx, [[1600, 1560], [1840, 1465], [2080, 1380]], 6, false);
+  drawRoad(ctx, [[2080, 1380], [2540, 1315], [3060, 1245], [3580, 1045]], 6, false);
+  drawRoad(ctx, [[1460, 1520], [1640, 1740], [2110, 1995]], 5.5, false);
+
+  for (const wood of QUATRE_BRAS_WOODS) drawWoodland(ctx, wood);
+
+  // Quatre Bras crossroads village cluster (with inn, yards, barns & orchard)
+  drawVillageGround(ctx, 2044, 866, 118, 88);
+  drawOrchard(ctx, 1945, 810, 44, 38);
+  drawOrchard(ctx, 2106, 874, 46, 36);
+  drawBuildingRect(ctx, 2002, 835, 30, 17, 0.04);
+  drawBuildingRect(ctx, 2078, 842, 34, 18, -0.05, '#a64e36');
+  drawBuildingRect(ctx, 2015, 886, 28, 16, 0.02, '#8d3f2a');
+  drawBuildingRect(ctx, 2076, 892, 26, 16, 0.06);
+  drawBuildingRect(ctx, 1978, 868, 22, 14, -0.08, '#9b4630');
+  drawBuildingRect(ctx, 2068, 812, 24, 14, 0.04, '#8d3f2a');
+  drawBuildingRect(ctx, 2018, 804, 22, 13, -0.05);
+  drawBuildingRect(ctx, 2108, 832, 24, 13, 0.1, '#a24a32');
+  drawBuildingRect(ctx, 1994, 916, 26, 14, -0.04);
+  drawBuildingRect(ctx, 2076, 922, 24, 14, 0.08, '#8d3f2a');
+
+  // Gémioncourt fortified walled farm & orchard
+  drawVillageGround(ctx, 2104, 1396, 104, 72);
+  drawOrchard(ctx, 2116, 1340, 82, 52);
+  drawOrchard(ctx, 2010, 1368, 46, 48);
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  tracePolyline(ctx, nivelles);
-  ctx.strokeStyle = 'rgba(54, 44, 30, 0.72)';
-  ctx.lineWidth = 11;
+  ctx.fillStyle = '#c0b49c';
+  ctx.fillRect(2062, 1370, 56, 48);
+  ctx.strokeStyle = '#3b3026';
+  ctx.lineWidth = 3.2;
+  ctx.strokeRect(2062, 1370, 56, 48);
+  ctx.restore();
+  drawBuildingRect(ctx, 2090, 1376, 44, 11, 0, '#9e4730');
+  drawBuildingRect(ctx, 2068, 1396, 12, 36, 0, '#8d3f2a');
+  drawBuildingRect(ctx, 2112, 1396, 12, 36, 0, '#a64d36');
+  drawBuildingRect(ctx, 2090, 1412, 26, 10, 0, '#93412d');
+  drawStoneWall(ctx, 2056, 1366, 2124, 1366);
+  drawStoneWall(ctx, 2120, 1366, 2120, 1422);
+
+  // Frasnes village with church, yards & cottages
+  drawVillageGround(ctx, 2120, 2018, 142, 96);
+  drawOrchard(ctx, 2014, 1986, 44, 38);
+  drawOrchard(ctx, 2192, 1986, 46, 40);
+  const frasnes: Array<[number, number, number, number, number, string?]> = [
+    [2068, 1985, 28, 16, 0.08], [2122, 1978, 30, 16, -0.05, '#a64e36'], [2166, 1998, 26, 15, 0.12],
+    [2078, 2018, 26, 16, -0.08, '#8d3f2a'], [2138, 2022, 32, 17, 0.04], [2104, 2052, 28, 15, 0.02],
+    [2054, 2036, 24, 14, 0.1], [2178, 2038, 26, 15, -0.06, '#a34c34'],
+    [2146, 2056, 28, 15, -0.04, '#8d3f2a'], [2088, 1956, 26, 14, 0.05],
+    [2162, 1964, 24, 14, -0.1], [2112, 2082, 26, 14, 0.04, '#92412c'],
+  ];
+  for (const [x, y, w, h, a, col] of frasnes) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 2116, 2014, 1.05, 0.04);
+
+  // Pierrepont, Grand Pierrepont, Piraumont, La Bergerie, Thyle
+  drawVillageGround(ctx, 1598, 1554, 58, 42);
+  drawBuildingRect(ctx, 1590, 1545, 30, 16, -0.1);
+  drawBuildingRect(ctx, 1622, 1558, 24, 14, 0.08, '#8d3f2a');
+  drawBuildingRect(ctx, 1574, 1568, 22, 13, 0.04);
+  drawVillageGround(ctx, 1628, 1692, 58, 44);
+  drawBuildingRect(ctx, 1625, 1690, 32, 18, 0.05);
+  drawBuildingRect(ctx, 1656, 1704, 22, 13, -0.08, '#a64d36');
+  drawVillageGround(ctx, 3078, 1254, 62, 46);
+  drawOrchard(ctx, 3012, 1228, 36, 30);
+  drawBuildingRect(ctx, 3060, 1245, 30, 16, -0.08);
+  drawBuildingRect(ctx, 3092, 1264, 22, 14, 0.06);
+  drawBuildingRect(ctx, 3054, 1272, 24, 13, 0.1, '#8d3f2a');
+  drawBuildingRect(ctx, 2138, 1665, 28, 16, 0.03);
+  drawBuildingRect(ctx, 2168, 1678, 20, 12, -0.06, '#a24a32');
+  drawBuildingRect(ctx, 2790, 910, 26, 14, -0.06);
+  drawBuildingRect(ctx, 2820, 918, 22, 12, 0.08, '#8d3f2a');
+}
+
+function drawLignyTerrain(ctx: CanvasRenderingContext2D): void {
+  drawFields(ctx, LIGNY_FIELDS);
+
+  // Ligne Brook winding WSW -> ENE through St-Amand, Ligny, Boignée, and Balâtre
+  drawStream(
+    ctx,
+    [
+      [620, 1560], [980, 1465], [1220, 1345], [1540, 1315], [1860, 1295],
+      [2040, 1265], [2380, 1225], [2680, 1215], [2960, 1260], [3460, 1215], [4020, 1140],
+    ],
+    10
+  );
+
+  // Historic highways: Nivelles–Namur across northern ridge & Charleroi–Fleurus–Sombreffe
+  drawRoad(ctx, [[-20, 690], [920, 745], [1620, 785], [2360, 710], [2920, 635], [3580, 945], [4020, 1085]], 13.5, true);
+  drawRoad(ctx, [[1680, 2520], [1740, 2120], [1860, 1720], [1980, 1260], [2180, 980], [2920, 635], [2990, -20]], 13.5, true);
+  // Village connecting lanes
+  drawRoad(ctx, [[860, 1260], [1180, 1310], [1580, 1290], [1980, 1260]], 6.5, false);
+  drawRoad(ctx, [[1740, 2120], [1260, 1690], [1180, 1310], [1465, 765]], 6.5, false);
+  drawRoad(ctx, [[1980, 1260], [2665, 1195], [2955, 1260]], 6, false);
+
+  // Western road entering Wagnelée (d'Erlon approach)
+  drawRoad(ctx, [[-20, 1210], [420, 1240], [860, 1260]], 11, true);
+
+  for (const wood of LIGNY_WOODS) drawWoodland(ctx, wood);
+
+  // St-Amand & St-Amand-la-Haye dense fortified village cluster
+  drawVillageGround(ctx, 1205, 1318, 120, 86, -0.05);
+  drawVillageGround(ctx, 1138, 1456, 86, 62, 0.04);
+  drawOrchard(ctx, 1255, 1365, 62, 46);
+  drawOrchard(ctx, 1102, 1310, 46, 38);
+  const stamand: Array<[number, number, number, number, number, string?]> = [
+    [1160, 1295, 28, 16, 0.1], [1202, 1288, 30, 16, -0.05, '#a64e36'], [1242, 1315, 26, 15, 0.08],
+    [1175, 1335, 28, 16, -0.08, '#8d3f2a'], [1220, 1348, 26, 15, 0.04],
+    [1110, 1440, 30, 16, 0.12], [1146, 1468, 28, 16, -0.06, '#a34c34'],
+    [1285, 1455, 32, 18, 0.02], [1258, 1278, 26, 15, -0.1],
+    [1146, 1268, 26, 14, 0.06, '#8d3f2a'], [1192, 1372, 26, 15, -0.04],
+    [1236, 1392, 24, 14, 0.08, '#93412d'], [1096, 1474, 24, 14, -0.08],
+    [1182, 1452, 26, 15, 0.05, '#8d3f2a'], [1316, 1468, 24, 14, -0.06],
+  ];
+  for (const [x, y, w, h, a, col] of stamand) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 1196, 1318, 1.08, -0.02);
+
+  // Ligny major dense stone village astride the brook (historic street-to-street bloodbath!)
+  drawVillageGround(ctx, 1986, 1268, 154, 108, -0.04);
+  drawOrchard(ctx, 1858, 1236, 52, 42);
+  drawOrchard(ctx, 2068, 1288, 56, 42);
+  drawStoneWall(ctx, 1916, 1218, 2056, 1218);
+  drawStoneWall(ctx, 1916, 1328, 2052, 1332);
+  const ligny: Array<[number, number, number, number, number, string?]> = [
+    [1940, 1235, 28, 16, 0.06], [1985, 1225, 30, 17, -0.08, '#a64e36'], [2025, 1245, 28, 15, 0.14],
+    [1928, 1268, 28, 16, -0.04, '#8d3f2a'], [1972, 1278, 32, 17, 0.05], [2038, 1282, 26, 15, -0.12],
+    [1955, 1308, 28, 16, 0.02, '#a34c34'], [2006, 1312, 30, 16, -0.05],
+    [1898, 1296, 26, 15, 0.1, '#8d3f2a'], [1906, 1232, 26, 15, -0.06],
+    [2056, 1236, 26, 15, 0.08, '#93412d'], [2064, 1266, 26, 15, -0.04],
+    [2042, 1318, 28, 16, 0.06, '#8d3f2a'], [1926, 1338, 28, 15, -0.08],
+    [1982, 1344, 30, 16, 0.04, '#a64e36'], [2018, 1340, 26, 15, -0.05],
+    [1952, 1204, 28, 15, 0.02], [2014, 1208, 26, 15, -0.06, '#8d3f2a'],
+    [1878, 1268, 24, 14, 0.12, '#a24a32'], [2088, 1248, 24, 14, -0.1],
+    [1942, 1290, 24, 14, -0.02, '#8e3f2b'], [2018, 1266, 26, 15, 0.05],
+  ];
+  for (const [x, y, w, h, a, col] of ligny) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 1988, 1262, 1.22, 0.04);
+
+  // Sombreffe dense town
+  drawVillageGround(ctx, 2898, 628, 114, 82);
+  drawOrchard(ctx, 2806, 610, 42, 34);
+  const sombreffe: Array<[number, number, number, number, number, string?]> = [
+    [2860, 610, 30, 16, 0.04], [2904, 608, 28, 16, -0.08, '#a64e36'], [2878, 642, 32, 18, 0.06],
+    [2926, 646, 26, 15, 0.02, '#8d3f2a'], [2846, 642, 26, 15, -0.06],
+    [2938, 618, 26, 15, 0.08], [2894, 672, 28, 15, -0.04, '#a24a32'],
+    [2886, 584, 28, 15, 0.05, '#8d3f2a'],
+  ];
+  for (const [x, y, w, h, a, col] of sombreffe) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 2902, 632, 1.06, -0.03);
+
+  // Brye
+  drawVillageGround(ctx, 1468, 740, 92, 68);
+  const brye: Array<[number, number, number, number, number, string?]> = [
+    [1440, 725, 28, 16, 0.08], [1484, 728, 30, 16, -0.05, '#a64e36'], [1458, 756, 26, 15, 0.02],
+    [1498, 754, 24, 14, -0.08, '#8d3f2a'], [1422, 748, 24, 14, 0.06],
+    [1472, 704, 26, 14, -0.04, '#93412d'],
+  ];
+  for (const [x, y, w, h, a, col] of brye) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 1468, 738, 0.96, 0.04);
+
+  // Bussy Windmill (Blücher's famous observation post)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(1620, 922, 14, 0, Math.PI * 2);
+  ctx.fillStyle = '#c8beaa';
+  ctx.fill();
+  ctx.strokeStyle = '#332b20';
+  ctx.lineWidth = 2.6;
   ctx.stroke();
-  ctx.strokeStyle = '#c4b28a';
-  ctx.lineWidth = 6.2;
+  ctx.strokeStyle = '#2b241c';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(1602, 904);
+  ctx.lineTo(1638, 940);
+  ctx.moveTo(1638, 904);
+  ctx.lineTo(1602, 940);
   ctx.stroke();
   ctx.restore();
 
-  // Brussels–Charleroi Chaussée (main cobbled highway)
-  const brussels: Array<[number, number]> = [
-    [1078, -10], [1086, 290], [1124, 516], [1142, 685],
-    [1168, 865], [1190, 1035], [1210, 1278], [1232, 1510],
+  // Fleurus town
+  drawVillageGround(ctx, 1742, 2104, 134, 92);
+  drawOrchard(ctx, 1632, 2088, 46, 38);
+  const fleurus: Array<[number, number, number, number, number, string?]> = [
+    [1695, 2085, 30, 18, 0.05], [1740, 2080, 32, 17, -0.06, '#a64e36'], [1786, 2096, 28, 16, 0.08],
+    [1705, 2116, 30, 17, -0.04, '#8d3f2a'], [1754, 2122, 32, 18, 0.04],
+    [1796, 2128, 28, 15, -0.06], [1698, 2148, 26, 15, 0.06, '#a24a32'],
+    [1748, 2154, 28, 15, -0.04, '#8d3f2a'], [1718, 2056, 28, 15, 0.02],
   ];
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  tracePolyline(ctx, brussels);
-  ctx.strokeStyle = 'rgba(46, 37, 25, 0.78)';
-  ctx.lineWidth = 14.5;
-  ctx.stroke();
-  ctx.strokeStyle = '#c9b78f';
-  ctx.lineWidth = 8.4;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(228, 216, 188, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
+  for (const [x, y, w, h, a, col] of fleurus) drawBuildingRect(ctx, x, y, w, h, a, col);
+  drawChurch(ctx, 1742, 2106, 1.12, 0.02);
+
+  // Secondary villages: Boignée, Balâtre, Tongrinne, Tongrenelle, Wagnelée, Point du Jour
+  drawVillageGround(ctx, 2665, 1212, 62, 44);
+  drawBuildingRect(ctx, 2665, 1210, 28, 16, -0.04);
+  drawBuildingRect(ctx, 2694, 1222, 22, 13, 0.08, '#8d3f2a');
+  drawBuildingRect(ctx, 2642, 1224, 22, 13, -0.06, '#a64d36');
+
+  drawVillageGround(ctx, 2956, 1280, 66, 46);
+  drawBuildingRect(ctx, 2955, 1280, 30, 16, 0.06);
+  drawBuildingRect(ctx, 2986, 1292, 24, 14, -0.08, '#8d3f2a');
+  drawBuildingRect(ctx, 2932, 1296, 22, 13, 0.04);
+
+  drawVillageGround(ctx, 2922, 1006, 66, 46);
+  drawBuildingRect(ctx, 2920, 1008, 28, 16, -0.06);
+  drawBuildingRect(ctx, 2952, 1018, 22, 13, 0.05, '#a24a32');
+  drawBuildingRect(ctx, 2896, 1020, 22, 13, -0.04, '#8d3f2a');
+
+  drawBuildingRect(ctx, 2710, 1062, 26, 15, 0.04);
+  drawBuildingRect(ctx, 2736, 1072, 20, 12, -0.06, '#8d3f2a');
+
+  drawVillageGround(ctx, 848, 1262, 66, 46);
+  drawBuildingRect(ctx, 845, 1265, 30, 16, 0.08);
+  drawBuildingRect(ctx, 876, 1274, 24, 14, -0.06, '#a64d36');
+  drawBuildingRect(ctx, 822, 1278, 22, 13, 0.04, '#8d3f2a');
+
+  drawBuildingRect(ctx, 3260, 912, 28, 16, -0.05);
 }
 
 export interface TerrainCache {
@@ -777,11 +1215,10 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
   const cCtx = contours.getContext('2d')!;
 
   if (preset === 'briefing') {
-    // Dark obsidian documentary briefing board (matches La Grande Armée 1805 backdrop)
     const grad = ctx.createRadialGradient(
       WORLD_WIDTH * 0.5,
       WORLD_HEIGHT * 0.45,
-      120,
+      200,
       WORLD_WIDTH * 0.5,
       WORLD_HEIGHT * 0.5,
       WORLD_WIDTH * 0.72
@@ -792,30 +1229,15 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-    // Subtle soft amber documentary light mist
-    const mist = ctx.createRadialGradient(
-      WORLD_WIDTH * 0.46,
-      WORLD_HEIGHT * 0.42,
-      60,
-      WORLD_WIDTH * 0.46,
-      WORLD_HEIGHT * 0.42,
-      780
-    );
-    mist.addColorStop(0, 'rgba(138, 108, 62, 0.14)');
-    mist.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-
-    // Delicate brass atlas grid lines on contour layer
     cCtx.strokeStyle = 'rgba(200, 166, 94, 0.08)';
-    cCtx.lineWidth = 1;
-    for (let x = 0; x <= WORLD_WIDTH; x += 120) {
+    cCtx.lineWidth = 1.5;
+    for (let x = 0; x <= WORLD_WIDTH; x += 200) {
       cCtx.beginPath();
       cCtx.moveTo(x, 0);
       cCtx.lineTo(x, WORLD_HEIGHT);
       cCtx.stroke();
     }
-    for (let y = 0; y <= WORLD_HEIGHT; y += 120) {
+    for (let y = 0; y <= WORLD_HEIGHT; y += 200) {
       cCtx.beginPath();
       cCtx.moveTo(0, y);
       cCtx.lineTo(WORLD_WIDTH, y);
@@ -824,9 +1246,9 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
     return { preset, base, contours };
   }
 
-  // Compute low-res heightfield (480 x 300) for fast, crisp hillshading + contours
-  const gw = 480;
-  const gh = 300;
+  // Crisp 640 x 400 heightfield for rich 4000x2500 hillshading + contours
+  const gw = 640;
+  const gh = 400;
   const heights = new Float32Array(gw * gh);
   const scaleX = WORLD_WIDTH / gw;
   const scaleY = WORLD_HEIGHT / gh;
@@ -853,11 +1275,10 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
   const cImg = csCtx.createImageData(gw, gh);
   const cData = cImg.data;
 
-  // NW directional sun for classical relief shading
   const lx = -0.62;
   const ly = -0.62;
   const lz = 0.48;
-  const levels = preset === 'waterloo' ? 14 : 10;
+  const levels = preset === 'plains' ? 10 : 14;
 
   for (let iy = 0; iy < gh; iy++) {
     const ym = Math.max(0, iy - 1);
@@ -866,10 +1287,9 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
       const xm = Math.max(0, ix - 1);
       const xp = Math.min(gw - 1, ix + 1);
       const h = heights[iy * gw + ix];
-      const dhdx = (heights[iy * gw + xp] - heights[iy * gw + xm]) * 6.5;
-      const dhdy = (heights[yp * gw + ix] - heights[ym * gw + ix]) * 6.5;
+      const dhdx = (heights[iy * gw + xp] - heights[iy * gw + xm]) * 6.8;
+      const dhdy = (heights[yp * gw + ix] - heights[ym * gw + ix]) * 6.8;
 
-      // Normal vector
       let nx = -dhdx;
       let ny = -dhdy;
       let nz = 1;
@@ -881,11 +1301,44 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
       const ndl = Math.max(0, nx * lx + ny * ly + nz * lz);
       const shade = 0.72 + ndl * 0.56;
 
-      // Hypsometric olive-ochre Epic History TV palette
       let r: number;
       let g: number;
       let b: number;
-      if (preset === 'waterloo') {
+      if (preset === 'ligny') {
+        if (h < 0.35) {
+          const t = h / 0.35;
+          r = 92 + t * 22;
+          g = 96 + t * 20;
+          b = 62 + t * 14;
+        } else if (h < 0.65) {
+          const t = (h - 0.35) / 0.3;
+          r = 114 + t * 26;
+          g = 116 + t * 18;
+          b = 76 + t * 12;
+        } else {
+          const t = (h - 0.65) / 0.35;
+          r = 140 + t * 24;
+          g = 136 + t * 18;
+          b = 88 + t * 14;
+        }
+      } else if (preset === 'quatre_bras') {
+        if (h < 0.35) {
+          const t = h / 0.35;
+          r = 84 + t * 22;
+          g = 98 + t * 22;
+          b = 60 + t * 14;
+        } else if (h < 0.65) {
+          const t = (h - 0.35) / 0.3;
+          r = 106 + t * 26;
+          g = 120 + t * 18;
+          b = 74 + t * 12;
+        } else {
+          const t = (h - 0.65) / 0.35;
+          r = 132 + t * 26;
+          g = 138 + t * 18;
+          b = 86 + t * 14;
+        }
+      } else {
         if (h < 0.35) {
           const t = h / 0.35;
           r = 88 + t * 20;
@@ -902,11 +1355,6 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
           g = 138 + t * 18;
           b = 90 + t * 14;
         }
-      } else {
-        const t = h;
-        r = 104 + t * 38;
-        g = 114 + t * 30;
-        b = 76 + t * 22;
       }
 
       const idx = (iy * gw + ix) * 4;
@@ -915,7 +1363,6 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
       data[idx + 2] = Math.min(255, Math.max(0, b * shade));
       data[idx + 3] = 255;
 
-      // Crisp contour line check
       const band = Math.floor(h * levels);
       const bandR = Math.floor(heights[iy * gw + xp] * levels);
       const bandD = Math.floor(heights[yp * gw + ix] * levels);
@@ -939,65 +1386,29 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
   cCtx.imageSmoothingEnabled = true;
   cCtx.drawImage(contSmall, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-  // Subtle organic canvas/parchment wash
-  const rand = mulberry32(preset === 'waterloo' ? 1815 : 2025);
-  for (let i = 0; i < 180; i++) {
+  const seed =
+    preset === 'quatre_bras' ? 18150616 : preset === 'ligny' ? 18150617 : preset === 'waterloo' ? 1815 : 2025;
+  const rand = mulberry32(seed);
+  for (let i = 0; i < 200; i++) {
     const x = rand() * WORLD_WIDTH;
     const y = rand() * WORLD_HEIGHT;
-    const rad = 90 + rand() * 240;
+    const rad = 140 + rand() * 340;
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
     const warm = rand() > 0.45;
-    g.addColorStop(
-      0,
-      warm ? 'rgba(136, 118, 72, 0.065)' : 'rgba(42, 48, 30, 0.065)'
-    );
+    g.addColorStop(0, warm ? 'rgba(136, 118, 72, 0.06)' : 'rgba(42, 48, 30, 0.06)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
 
   if (preset === 'waterloo') {
-    // Painted agricultural crop fields (wheat & rye strips)
-    for (const f of WATERLOO_FIELDS) {
-      ctx.save();
-      traceSmoothPolygon(ctx, f.pts);
-      ctx.fillStyle = f.color;
-      ctx.fill();
-      ctx.clip();
-
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
-      for (const [px, py] of f.pts) {
-        if (px < minX) minX = px;
-        if (py < minY) minY = py;
-        if (px > maxX) maxX = px;
-        if (py > maxY) maxY = py;
-      }
-      const cx = (minX + maxX) / 2;
-      const cy = (minY + maxY) / 2;
-      ctx.translate(cx, cy);
-      ctx.rotate(f.angle);
-      ctx.strokeStyle = 'rgba(72, 64, 34, 0.13)';
-      ctx.lineWidth = 1.4;
-      const span = Math.max(maxX - minX, maxY - minY) + 80;
-      for (let sy = -span / 2; sy <= span / 2; sy += f.stripe) {
-        ctx.beginPath();
-        ctx.moveTo(-span / 2, sy);
-        ctx.lineTo(span / 2, sy);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Damp muddy 1815 valley floor washes (famous rain-soaked Waterloo ground)
+    drawFields(ctx, WATERLOO_FIELDS);
     const mudPatches: Array<[number, number, number, number]> = [
-      [1005, 760, 190, 85],
-      [1330, 775, 220, 95],
-      [885, 815, 160, 75],
-      [1520, 745, 145, 70],
-      [1155, 795, 130, 65],
+      [1005 * S, 760 * S, 190 * S, 85 * S],
+      [1330 * S, 775 * S, 220 * S, 95 * S],
+      [885 * S, 815 * S, 160 * S, 75 * S],
+      [1520 * S, 745 * S, 145 * S, 70 * S],
+      [1155 * S, 795 * S, 130 * S, 65 * S],
     ];
     for (const [mx, my, rx, ry] of mudPatches) {
       ctx.save();
@@ -1012,15 +1423,15 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
       ctx.fill();
       ctx.restore();
     }
-
     drawWaterlooRoadsAndStreams(ctx);
-    for (const wood of WATERLOO_WOODS) {
-      drawWoodland(ctx, wood);
-    }
+    for (const wood of WATERLOO_WOODS) drawWoodland(ctx, wood);
     drawWaterlooBuildings(ctx);
+  } else if (preset === 'quatre_bras') {
+    drawQuatreBrasTerrain(ctx);
+  } else if (preset === 'ligny') {
+    drawLignyTerrain(ctx);
   }
 
-  // Fine tactile paper grain overlay (subtle tiling pattern)
   const grain = document.createElement('canvas');
   grain.width = 160;
   grain.height = 160;
@@ -1040,10 +1451,9 @@ export function buildTerrainCache(preset: MapPresetId): TerrainCache {
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   }
 
-  // Subtle dark border edge inside world perimeter
   ctx.strokeStyle = 'rgba(18, 16, 12, 0.55)';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, WORLD_WIDTH - 8, WORLD_HEIGHT - 8);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, WORLD_WIDTH - 12, WORLD_HEIGHT - 12);
 
   return { preset, base, contours };
 }

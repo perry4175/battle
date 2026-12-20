@@ -9,7 +9,7 @@ import type {
 export const FLAG_IMAGES: Partial<Record<FactionId, string>> = {
   britain: '/assets/aistudio/image_a0e8a303.png',
   hanover: '/assets/aistudio/image_45813cdf.png',
-  brunswick: '/assets/aistudio/image_c543d003.png',
+  brunswick: '/assets/aistudio/image_dfa9f0e5.png',
   france: '/assets/aistudio/image_39159331.png',
   prussia: '/assets/aistudio/image_5afe8f81.png',
 };
@@ -139,6 +139,12 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     title: 'Emperor of the French',
     faction: 'france',
     imageUrl: '/assets/portraits/napoleon.jpg',
+    variants: [
+      { id: 'emperor', label: 'Emperor (1812)', imageUrl: '/assets/portraits/napoleon.jpg' },
+      { id: 'arcole', label: 'Young Napoleon (Arcole)', imageUrl: '/assets/portraits/napoleon_arcole.jpg' },
+      { id: 'consul', label: 'First Consul (Ingres)', imageUrl: '/assets/portraits/napoleon_consul.jpg' },
+      { id: 'alps', label: 'Crossing the Alps (David)', imageUrl: '/assets/portraits/napoleon_alps.jpg' },
+    ],
     initials: 'NB',
     monogramBg: '#122258',
   },
@@ -148,6 +154,11 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     title: 'Duke of Wellington',
     faction: 'britain',
     imageUrl: '/assets/portraits/wellington.jpg',
+    variants: [
+      { id: 'waterloo', label: 'Waterloo (1815)', imageUrl: '/assets/portraits/wellington.jpg' },
+      { id: 'goya', label: 'Peninsular (Goya)', imageUrl: '/assets/portraits/wellington_goya.jpg' },
+      { id: 'lawrence', label: 'Lawrence (1814–15)', imageUrl: '/assets/portraits/wellington_lawrence.jpg' },
+    ],
     initials: 'AW',
     monogramBg: '#5b1218',
   },
@@ -157,6 +168,10 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     title: 'Field Marshal',
     faction: 'prussia',
     imageUrl: '/assets/portraits/blucher.jpg',
+    variants: [
+      { id: 'standard', label: 'Field Marshal (1815)', imageUrl: '/assets/portraits/blucher.jpg' },
+      { id: 'alt', label: 'Alternate Portrait', imageUrl: '/assets/portraits/blucher_alt.jpg' },
+    ],
     initials: 'GB',
     monogramBg: '#19202b',
   },
@@ -166,26 +181,25 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     title: 'Left & Center Wing',
     faction: 'france',
     imageUrl: '/assets/portraits/ney.jpg',
+    variants: [
+      { id: 'gerard', label: 'Prince of the Moskva (Gérard)', imageUrl: '/assets/portraits/ney.jpg' },
+      { id: 'meynier', label: 'Marshal Ney (Meynier)', imageUrl: '/assets/portraits/ney_alt.jpg' },
+    ],
     initials: 'MN',
     monogramBg: '#152766',
   },
   {
-    id: 'uxbridge',
-    name: 'Lord Uxbridge',
-    title: 'Allied Cavalry',
-    faction: 'britain',
-    imageUrl: '/assets/portraits/uxbridge.jpg',
-    initials: 'HP',
-    monogramBg: '#66151c',
-  },
-  {
-    id: 'bulow',
-    name: 'von Bülow',
-    title: 'IV Prussian Corps',
-    faction: 'prussia',
-    imageUrl: '/assets/portraits/bulow.jpg',
-    initials: 'FB',
-    monogramBg: '#1d2633',
+    id: 'grouchy',
+    name: 'Marshal Grouchy',
+    title: 'Right Wing & Reserve Cav.',
+    faction: 'france',
+    imageUrl: '/assets/portraits/grouchy.jpg',
+    variants: [
+      { id: 'standard', label: 'Standard Portrait', imageUrl: '/assets/portraits/grouchy.jpg' },
+      { id: 'rouillard', label: 'Rouillard Portrait', imageUrl: '/assets/portraits/grouchy_alt.jpg' },
+    ],
+    initials: 'EG',
+    monogramBg: '#142663',
   },
   {
     id: 'derlon',
@@ -206,6 +220,118 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     monogramBg: '#102054',
   },
   {
+    id: 'durutte',
+    name: 'General Durutte',
+    title: '4th Division (I Corps)',
+    faction: 'france',
+    imageUrl: '/assets/portraits/durutte.jpg',
+    initials: 'PD',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'vandamme',
+    name: 'Vandamme',
+    title: 'III French Corps',
+    faction: 'france',
+    imageUrl: '/assets/portraits/vandamme.jpg',
+    initials: 'DV',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'gerard',
+    name: 'General Gérard',
+    title: 'IV French Corps',
+    faction: 'france',
+    imageUrl: '/assets/portraits/gerard.jpg',
+    initials: 'MG',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'girard',
+    name: 'General Girard',
+    title: '7th Division (II Corps)',
+    faction: 'france',
+    imageUrl: '/assets/portraits/girard.jpg',
+    initials: 'JG',
+    monogramBg: '#122258',
+  },
+  {
+    id: 'jerome',
+    name: 'Jérôme Bonaparte',
+    title: '6th Division (II Corps)',
+    faction: 'france',
+    imageUrl: '/assets/aistudio/image_5235f8e1.png',
+    variants: [
+      { id: 'westphalia', label: 'King of Westphalia', imageUrl: '/assets/aistudio/image_5235f8e1.png' },
+      { id: 'classic', label: 'Imperial Portrait', imageUrl: '/assets/portraits/jerome.jpg' },
+    ],
+    initials: 'JB',
+    monogramBg: '#122258',
+  },
+  {
+    id: 'foy',
+    name: 'General Foy',
+    title: '9th Division (II Corps)',
+    faction: 'france',
+    imageUrl: '/assets/portraits/foy.jpg',
+    initials: 'MF',
+    monogramBg: '#122258',
+  },
+  {
+    id: 'bachelu',
+    name: 'General Bachelu',
+    title: '5th Division (II Corps)',
+    faction: 'france',
+    imageUrl: '/assets/portraits/bachelu.jpg',
+    initials: 'GB',
+    monogramBg: '#122258',
+  },
+  {
+    id: 'pire',
+    name: 'General Piré',
+    title: '2nd Cavalry Div (II Corps)',
+    faction: 'france',
+    imageUrl: '/assets/portraits/pire.jpg',
+    initials: 'HP',
+    monogramBg: '#122258',
+  },
+  {
+    id: 'lobau',
+    name: 'Comte de Lobau',
+    title: 'VI French Corps',
+    faction: 'france',
+    imageUrl: '/assets/portraits/lobau.jpg',
+    initials: 'GL',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'friant',
+    name: 'General Friant',
+    title: 'Old Guard Division',
+    faction: 'france',
+    imageUrl: '/assets/portraits/friant.jpg',
+    initials: 'LF',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'duhesme',
+    name: 'General Duhesme',
+    title: 'Young Guard Division',
+    faction: 'france',
+    imageUrl: '/assets/portraits/duhesme.jpg',
+    initials: 'GD',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'lefebvre',
+    name: 'Lefebvre-Desnouettes',
+    title: 'Guard Light Cavalry',
+    faction: 'france',
+    imageUrl: '/assets/portraits/lefebvre.jpg',
+    initials: 'LD',
+    monogramBg: '#102054',
+  },
+  {
     id: 'kellermann',
     name: 'Kellermann',
     title: 'III Cavalry Corps',
@@ -215,13 +341,35 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     monogramBg: '#102054',
   },
   {
-    id: 'picton',
-    name: 'Picton',
-    title: '5th Division',
+    id: 'pajol',
+    name: 'General Pajol',
+    title: 'I Cavalry Corps',
+    faction: 'france',
+    imageUrl: '/assets/portraits/pajol.jpg',
+    initials: 'CP',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'exelmans',
+    name: 'General Exelmans',
+    title: 'II Cavalry Corps',
+    faction: 'france',
+    imageUrl: '/assets/portraits/exelmans.jpg',
+    initials: 'RE',
+    monogramBg: '#102054',
+  },
+  {
+    id: 'uxbridge',
+    name: 'Lord Uxbridge',
+    title: 'Allied Cavalry Corps',
     faction: 'britain',
-    imageUrl: '/assets/portraits/picton.jpg',
-    initials: 'TP',
-    monogramBg: '#5c1117',
+    imageUrl: '/assets/portraits/uxbridge.jpg',
+    variants: [
+      { id: 'uxbridge', label: 'Earl of Uxbridge (1815)', imageUrl: '/assets/portraits/uxbridge.jpg' },
+      { id: 'anglesey', label: 'Marquess of Anglesey', imageUrl: '/assets/portraits/uxbridge_alt.jpg' },
+    ],
+    initials: 'HP',
+    monogramBg: '#66151c',
   },
   {
     id: 'orange',
@@ -230,6 +378,15 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     faction: 'allied',
     imageUrl: '/assets/portraits/orange.jpg',
     initials: 'WO',
+    monogramBg: '#6b3309',
+  },
+  {
+    id: 'perponcher',
+    name: 'Perponcher',
+    title: '2nd Dutch-Belgian Div',
+    faction: 'allied',
+    imageUrl: '/assets/portraits/perponcher.jpg',
+    initials: 'HP',
     monogramBg: '#6b3309',
   },
   {
@@ -242,6 +399,60 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     monogramBg: '#5c1117',
   },
   {
+    id: 'picton',
+    name: 'Sir Thomas Picton',
+    title: '5th British Division',
+    faction: 'britain',
+    imageUrl: '/assets/portraits/picton.jpg',
+    initials: 'TP',
+    monogramBg: '#5c1117',
+  },
+  {
+    id: 'alten',
+    name: 'Sir Charles Alten',
+    title: '3rd British Division',
+    faction: 'britain',
+    imageUrl: '/assets/portraits/alten.jpg',
+    initials: 'CA',
+    monogramBg: '#5c1117',
+  },
+  {
+    id: 'cooke',
+    name: 'Sir George Cooke',
+    title: '1st Guards Division',
+    faction: 'britain',
+    imageUrl: '/assets/portraits/cooke.jpg',
+    initials: 'GC',
+    monogramBg: '#5c1117',
+  },
+  {
+    id: 'chasse',
+    name: 'General Chassé',
+    title: '3rd Dutch-Belgian Div',
+    faction: 'allied',
+    imageUrl: '/assets/portraits/chasse.jpg',
+    initials: 'DC',
+    monogramBg: '#6b3309',
+  },
+  {
+    id: 'brunswick',
+    name: 'Duke of Brunswick',
+    title: 'Brunswick Corps',
+    faction: 'brunswick',
+    imageUrl: '/assets/portraits/brunswick.jpg',
+    initials: 'FB',
+    monogramBg: '#1f2634',
+  },
+  {
+    id: 'gneisenau',
+    name: 'von Gneisenau',
+    title: 'Prussian Chief of Staff',
+    faction: 'prussia',
+    imageUrl: '/assets/portraits/gneisenau.jpg',
+    initials: 'AG',
+    monogramBg: '#1b2330',
+  },
+  {
     id: 'zieten',
     name: 'von Zieten',
     title: 'I Prussian Corps',
@@ -250,14 +461,61 @@ export const PORTRAIT_PRESETS: PortraitPreset[] = [
     initials: 'HZ',
     monogramBg: '#1b2330',
   },
+  {
+    id: 'pirch',
+    name: 'von Pirch I',
+    title: 'II Prussian Corps',
+    faction: 'prussia',
+    imageUrl: '/assets/portraits/pirch.png',
+    initials: 'GP',
+    monogramBg: '#1b2330',
+  },
+  {
+    id: 'thielmann',
+    name: 'von Thielmann',
+    title: 'III Prussian Corps',
+    faction: 'prussia',
+    imageUrl: '/assets/portraits/thielmann.jpg',
+    initials: 'JT',
+    monogramBg: '#1b2330',
+  },
+  {
+    id: 'bulow',
+    name: 'von Bülow',
+    title: 'IV Prussian Corps',
+    faction: 'prussia',
+    imageUrl: '/assets/portraits/bulow.jpg',
+    initials: 'FB',
+    monogramBg: '#1d2633',
+  },
 ];
+
+export function isCavalryType(type: UnitType): boolean {
+  return (
+    type === 'cavalry' ||
+    type === 'light_cavalry' ||
+    type === 'heavy_cavalry' ||
+    type === 'lancers'
+  );
+}
+
+/**
+ * Only dragoons may fire carbines/muskets on horseback.
+ * Regular `cavalry` (medium cavalry) or any cavalry unit explicitly named as Dragoons qualifies.
+ * Light cavalry, heavy cavalry (cuirassiers/carabiniers), and lancers never shoot.
+ */
+export function isDragoonUnit(u: { type: UnitType; name?: string }): boolean {
+  if (!isCavalryType(u.type)) return false;
+  if (u.type === 'cavalry') return true;
+  return /dragoon/i.test(u.name ?? '');
+}
 
 export function getDefaultStrength(
   type: UnitType,
   scale: UnitScale
 ): { strength: number; guns?: number } {
   const mult: Record<UnitScale, number> = {
-    battalion: 0.25,
+    battalion: 0.18,
     brigade: 0.55,
     division: 1,
     corps: 2.2,
@@ -268,8 +526,14 @@ export function getDefaultStrength(
       return { strength: Math.round(3200 * m) };
     case 'guard':
       return { strength: Math.round(2400 * m) };
+    case 'light_cavalry':
+      return { strength: Math.round(1200 * m) };
     case 'cavalry':
       return { strength: Math.round(1400 * m) };
+    case 'heavy_cavalry':
+      return { strength: Math.round(1350 * m) };
+    case 'lancers':
+      return { strength: Math.round(1150 * m) };
     case 'skirmisher':
       return { strength: Math.round(900 * m) };
     case 'artillery': {

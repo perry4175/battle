@@ -1,6 +1,6 @@
 import { Upload, X } from 'lucide-react';
-import { useRef } from 'react';
-import { FACTION_LIST, PORTRAIT_PRESETS } from '../data/factions';
+import { useRef, useState } from 'react';
+import { FACTION_LIST, FACTIONS, FLAG_IMAGES, PORTRAIT_PRESETS } from '../data/factions';
 import type {
   ArrowStyle,
   EffectBrush,
@@ -9,6 +9,7 @@ import type {
   LabelTone,
   PlacementConfig,
   PortraitFrameStyle,
+  PortraitPreset,
   ToolId,
   UnitScale,
   UnitType,
@@ -28,7 +29,10 @@ interface ToolDrawerProps {
 const UNIT_TYPES: Array<{ id: UnitType; label: string }> = [
   { id: 'infantry', label: 'Infantry' },
   { id: 'guard', label: 'Guard' },
-  { id: 'cavalry', label: 'Cavalry' },
+  { id: 'light_cavalry', label: 'Light Cav.' },
+  { id: 'cavalry', label: 'Medium Cav.' },
+  { id: 'heavy_cavalry', label: 'Heavy Cav.' },
+  { id: 'lancers', label: 'Lancers' },
   { id: 'artillery', label: 'Artillery' },
   { id: 'skirmisher', label: 'Skirmisher' },
   { id: 'hq', label: 'Headquarters' },
@@ -85,6 +89,7 @@ export function ToolDrawer({
   onClearFires,
 }: ToolDrawerProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [variantModalPreset, setVariantModalPreset] = useState<PortraitPreset | null>(null);
   const title = DRAWER_TITLES[activeTool];
   if (!title) return null;
 
@@ -259,14 +264,24 @@ export function ToolDrawer({
                   type="text"
                   value={config.corps}
                   onChange={(e) => onChange({ corps: e.target.value })}
-                  placeholder="e.g. I Corps"
+                  placeholder="e.g. II Corps (Reille)"
+                  className="mt-1 w-full px-2.5 py-1.5 text-xs rounded bg-black/35 border border-white/[0.1] text-[#f1ece1] placeholder:text-[#6f685a]"
+                />
+              </label>
+              <label className="block text-xs text-[#a8a08e]">
+                Division
+                <input
+                  type="text"
+                  value={config.division}
+                  onChange={(e) => onChange({ division: e.target.value })}
+                  placeholder="e.g. 6th Division (Jérôme)"
                   className="mt-1 w-full px-2.5 py-1.5 text-xs rounded bg-black/35 border border-white/[0.1] text-[#f1ece1] placeholder:text-[#6f685a]"
                 />
               </label>
             </div>
 
             <p className="text-xs text-[#8f8776] leading-relaxed">
-              Click on the map to place a unit, or click and drag to set its facing direction.
+              Click on the map to place a battalion or brigade unit, or click and drag to set its facing direction.
             </p>
           </>
         )}
@@ -365,46 +380,175 @@ export function ToolDrawer({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="text-xs text-[#a8a08e]">Commanders</div>
-              <div className="grid grid-cols-2 gap-2">
-                {PORTRAIT_PRESETS.map((p) => {
-                  const active = config.portraitPresetId === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onChange({ portraitPresetId: p.id })}
-                      className={`group text-left rounded overflow-hidden bg-black/40 transition-colors cursor-pointer ${
-                        active
-                          ? 'ring-1.5 ring-[#c8a65e]'
-                          : 'ring-1 ring-white/[0.08] hover:ring-white/25'
-                      }`}
-                    >
-                      <div className="aspect-[3/4] w-full overflow-hidden bg-[#14171d] flex items-center justify-center">
-                        {p.imageUrl ? (
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover object-top scale-105"
-                          />
-                        ) : (
-                          <div
-                            className={`w-full h-full flex items-center justify-center font-[var(--font-display)] text-lg font-semibold text-[#e6d2a0] ${FACTION_SWATCH_CLASS[p.faction] ?? 'bg-[#19202b]'}`}
+            <div className="space-y-4">
+              {(() => {
+                const groups = new Map<string, PortraitPreset[]>();
+                for (const p of PORTRAIT_PRESETS) {
+                  const arr = groups.get(p.faction) ?? [];
+                  arr.push(p);
+                  groups.set(p.faction, arr);
+                }
+                return FACTION_LIST.filter((f) => groups.has(f.id)).map((f) => (
+                  <div key={f.id} className="space-y-1.5">
+                    <div className="flex items-center gap-2 pb-1 border-b border-white/[0.08]">
+                      <span
+                        aria-hidden="true"
+                        className={`w-2.5 h-2.5 rounded-[2px] shrink-0 border border-black/40 ${FACTION_SWATCH_CLASS[f.id] ?? 'bg-[#1f46cf]'}`}
+                      />
+                      <span className="text-[11px] font-semibold tracking-[0.06em] uppercase text-[#c8a65e]">
+                        {FACTIONS[f.id].name}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(groups.get(f.id) ?? []).map((p) => {
+                        const active = config.portraitPresetId === p.id;
+                        const variantCount = p.variants?.length ?? 0;
+                        const thumbUrl =
+                          active && config.portraitImageUrl
+                            ? config.portraitImageUrl
+                            : p.imageUrl;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              if (variantCount > 1) {
+                                setVariantModalPreset(p);
+                              } else {
+                                onChange({
+                                  portraitPresetId: p.id,
+                                  portraitImageUrl: p.imageUrl,
+                                });
+                              }
+                            }}
+                            className={`relative group text-left rounded overflow-hidden bg-black/40 transition-colors cursor-pointer ${
+                              active
+                                ? 'ring-1.5 ring-[#c8a65e]'
+                                : 'ring-1 ring-white/[0.08] hover:ring-white/25'
+                            }`}
                           >
-                            {p.initials}
-                          </div>
-                        )}
-                      </div>
-                      <div className="px-2 py-1.5 text-[11px] text-[#ebe5d8] truncate">
-                        {p.name}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                            <div className="aspect-[3/4] w-full overflow-hidden bg-[#14171d] flex items-center justify-center">
+                              {thumbUrl ? (
+                                <img
+                                  src={thumbUrl}
+                                  alt={p.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover object-top scale-105"
+                                />
+                              ) : FLAG_IMAGES[p.faction] ? (
+                                <img
+                                  src={FLAG_IMAGES[p.faction]}
+                                  alt={p.faction}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : p.faction === 'allied' ? (
+                                <div className="w-full h-full flex flex-col">
+                                  <div className="flex-1 bg-[#ae1c28]" />
+                                  <div className="flex-1 bg-[#f8f7f3]" />
+                                  <div className="flex-1 bg-[#21468b]" />
+                                </div>
+                              ) : p.faction === 'austria' ? (
+                                <div className="w-full h-full flex flex-col">
+                                  <div className="flex-1 bg-[#161618]" />
+                                  <div className="flex-1 bg-[#e2b93b]" />
+                                </div>
+                              ) : p.faction === 'russia' ? (
+                                <div className="w-full h-full flex flex-col">
+                                  <div className="flex-1 bg-[#f3f1ea]" />
+                                  <div className="flex-1 bg-[#1c40a8]" />
+                                  <div className="flex-1 bg-[#c42026]" />
+                                </div>
+                              ) : (
+                                <div className={`w-full h-full ${FACTION_SWATCH_CLASS[p.faction] ?? 'bg-[#19202b]'}`} />
+                              )}
+                            </div>
+                            {variantCount > 1 && (
+                              <span
+                                title={`${variantCount} portraits available`}
+                                className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-[var(--font-mono)] text-[#dfc07b] border border-[#c8a65e]/45"
+                              >
+                                {variantCount}
+                              </span>
+                            )}
+                            <div className="px-2 py-1.5 text-[11px] text-[#ebe5d8] truncate">
+                              {p.name}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ));
+              })()}
             </div>
+
+            {variantModalPreset && variantModalPreset.variants && variantModalPreset.variants.length > 1 && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Choose portrait for ${variantModalPreset.name}`}
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) setVariantModalPreset(null);
+                }}
+              >
+                <div className="w-full max-w-md rounded-md bg-[#121419] border border-[#c8a65e]/35 shadow-2xl overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08]">
+                    <div>
+                      <h3 className="font-[var(--font-display)] text-sm font-semibold tracking-[0.06em] text-[#f4efe3]">
+                        {variantModalPreset.name}
+                      </h3>
+                      <p className="text-[11px] text-[#9e9685]">Choose a historical portrait</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setVariantModalPreset(null)}
+                      className="w-7 h-7 rounded flex items-center justify-center text-[#9e9685] hover:text-[#f1ece1] hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="p-4 grid grid-cols-2 gap-3 max-h-[68vh] overflow-y-auto atlas-scroll">
+                    {variantModalPreset.variants.map((v) => {
+                      const isPicked =
+                        config.portraitPresetId === variantModalPreset.id &&
+                        (config.portraitImageUrl ?? variantModalPreset.imageUrl) === v.imageUrl;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            onChange({
+                              portraitPresetId: variantModalPreset.id,
+                              portraitImageUrl: v.imageUrl,
+                            });
+                            setVariantModalPreset(null);
+                          }}
+                          className={`text-left rounded overflow-hidden bg-black/45 transition-colors cursor-pointer ${
+                            isPicked
+                              ? 'ring-2 ring-[#c8a65e]'
+                              : 'ring-1 ring-white/[0.1] hover:ring-[#c8a65e]/60'
+                          }`}
+                        >
+                          <div className="aspect-[3/4] w-full overflow-hidden bg-[#14171d]">
+                            <img
+                              src={v.imageUrl}
+                              alt={`${variantModalPreset.name} — ${v.label}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover object-top scale-105"
+                            />
+                          </div>
+                          <div className="px-2.5 py-2 text-[11px] text-[#ebe5d8] truncate">
+                            {v.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 border-t border-white/[0.07]">
               <input

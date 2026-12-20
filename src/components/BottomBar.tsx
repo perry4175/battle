@@ -1,24 +1,22 @@
-import { Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Pause, Play, Plus, RotateCcw, Trash2, Video } from 'lucide-react';
 import { FACTIONS } from '../data/factions';
 import type { AppMode, BattleUnit, Keyframe } from '../types/battle';
 
 interface BottomBarProps {
   mode: AppMode;
   cinema: boolean;
-  // Simulate props
   simRunning: boolean;
   simSpeed: number;
-  autoAdvance: boolean;
   units: BattleUnit[];
   onToggleSim: () => void;
   onResetSim: () => void;
   onSpeedChange: (speed: number) => void;
-  onToggleAutoAdvance: () => void;
-  // Chronicle props
   keyframes: Keyframe[];
   timelinePos: number;
   activeKeyframeIndex: number;
   chroniclePlaying: boolean;
+  directorCam: boolean;
+  onToggleDirectorCam: () => void;
   onToggleChronicle: () => void;
   onSeekTimeline: (pos: number) => void;
   onAddKeyframe: () => void;
@@ -32,16 +30,16 @@ export function BottomBar({
   cinema,
   simRunning,
   simSpeed,
-  autoAdvance,
   units,
   onToggleSim,
   onResetSim,
   onSpeedChange,
-  onToggleAutoAdvance,
   keyframes,
   timelinePos,
   activeKeyframeIndex,
   chroniclePlaying,
+  directorCam,
+  onToggleDirectorCam,
   onToggleChronicle,
   onSeekTimeline,
   onAddKeyframe,
@@ -54,17 +52,16 @@ export function BottomBar({
   if (mode === 'chronicle') {
     return (
       <>
-        {/* Classic Epic History TV lower-third documentary subtitle */}
         {activeKf && (
           <div
-            className={`pointer-events-none fixed left-1/2 -translate-x-1/2 max-w-2xl w-[90%] text-center px-6 py-3 z-20 transition-all duration-200 bg-gradient-to-b from-transparent via-[#08090b]/80 to-[#08090b]/92 ${
+            className={`pointer-events-none fixed left-1/2 -translate-x-1/2 max-w-2xl w-[90%] text-center px-7 py-3.5 rounded-sm z-20 transition-all duration-200 border-t border-b border-[#c8a65e]/22 bg-gradient-to-b from-[#090b0f]/75 via-[#090b0f]/88 to-[#090b0f]/94 backdrop-blur-sm shadow-[0_12px_36px_rgba(0,0,0,0.68)] ${
               cinema ? 'bottom-8' : 'bottom-28'
             }`}
           >
-            <div className="font-[var(--font-display)] text-sm font-semibold tracking-[0.12em] text-[#dfc07b] mb-1">
+            <div className="font-[var(--font-display)] text-sm font-semibold tracking-[0.14em] uppercase text-[#e4c67e] mb-1">
               {activeKf.timeLabel} · {activeKf.title}
             </div>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[#f4efe4] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+            <p className="text-sm sm:text-[15px] leading-relaxed text-[#f4efe4] [text-wrap:balance] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
               {activeKf.caption}
             </p>
           </div>
@@ -104,7 +101,6 @@ export function BottomBar({
                 </button>
               </div>
 
-              {/* Phase timeline scrubber */}
               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                 {keyframes.length > 0 ? (
                   <>
@@ -150,8 +146,20 @@ export function BottomBar({
                 )}
               </div>
 
-              {/* Speed & keyframe editor actions */}
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onToggleDirectorCam}
+                  title="Auto-pan documentary camera across battle phases"
+                  className={`px-2.5 py-1.5 rounded text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-colors ${
+                    directorCam
+                      ? 'bg-[#c8a65e]/18 border-[#c8a65e]/45 text-[#ebd08c]'
+                      : 'bg-white/[0.05] border-transparent text-[#9d9483] hover:text-[#f1ece1]'
+                  }`}
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  Director Cam
+                </button>
                 <div className="flex items-center bg-black/35 rounded p-0.5">
                   {[0.5, 1, 2].map((sp) => (
                     <button
@@ -216,7 +224,7 @@ export function BottomBar({
     let alliedMen = 0;
     let prussianMen = 0;
     for (const u of units) {
-      if (u.visible === false || u.status === 'destroyed') continue;
+      if (u.visible === false || u.strength <= 0) continue;
       if (FACTIONS[u.faction].coalition === 'french') frenchMen += u.strength;
       else if (u.faction === 'prussia') prussianMen += u.strength;
       else alliedMen += u.strength;
@@ -233,12 +241,12 @@ export function BottomBar({
             {simRunning ? (
               <>
                 <Pause className="w-3.5 h-3.5" />
-                Pause Battle
+                Pause (Space)
               </>
             ) : (
               <>
                 <Play className="w-3.5 h-3.5" />
-                Start Battle
+                Resume (Space)
               </>
             )}
           </button>
@@ -251,7 +259,7 @@ export function BottomBar({
             Reset
           </button>
           <div className="flex items-center bg-black/35 rounded p-0.5 ml-1">
-            {[0.5, 1, 2].map((sp) => (
+            {[0.5, 1, 2, 4].map((sp) => (
               <button
                 key={sp}
                 type="button"
@@ -266,20 +274,8 @@ export function BottomBar({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={onToggleAutoAdvance}
-            className={`ml-1 px-3 py-1.5 rounded text-xs cursor-pointer whitespace-nowrap transition-colors ${
-              autoAdvance
-                ? 'bg-[#c8a65e]/18 text-[#dfc07b] ring-1 ring-inset ring-[#c8a65e]/50'
-                : 'bg-white/[0.04] text-[#a39b8a] hover:text-[#f1ece1]'
-            }`}
-          >
-            Auto-Advance: {autoAdvance ? 'On' : 'Off'}
-          </button>
         </div>
 
-        {/* Clean unboxed inline strength readout (zero pills) */}
         <div className="flex items-center gap-3 text-xs text-[#cfc7b6] font-[var(--font-mono)] tabular-nums whitespace-nowrap overflow-x-auto">
           <span>
             <span className="text-[#7898ff] font-[var(--font-serif)] font-semibold mr-1.5">
