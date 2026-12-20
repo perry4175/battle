@@ -1,0 +1,6 @@
+{
+  "name": "Battle Atlas",
+  "description": "Interactive historical battle mapping simulator and tactical replay studio featuring the Battle of Waterloo (1815).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-obsidian: #0b0c0e;
+  --color-charcoal: #121418;
+  --color-slatepanel: #191c22;
+  --color-brass: #c8a65e;
+  --color-brass-bright: #dfc07b;
+  --color-ivory: #f1ece1;
+  --color-parchment: #b8b09f;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-serif);
+    background-color: #0b0c0e;
+    color: #f1ece1;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1.5px solid #c8a65e;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom slim dark scrollbars for contextual drawers */
+.atlas-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.atlas-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.atlas-scroll::-webkit-scrollbar-thumb {
+  background: rgba(200, 166, 94, 0.22);
+  border-radius: 3px;
+}
+.atlas-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 166, 94, 0.42);
+}
+
+/* Brass range slider */
+input[type="range"].atlas-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(241, 236, 225, 0.14);
+  border-radius: 2px;
+  cursor: pointer;
+}
+input[type="range"].atlas-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #c8a65e;
+  border: 1.5px solid #0b0c0e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+input[type="range"].atlas-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  background: #dfc07b;
+}
+input[type="range"].atlas-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #c8a65e;
+  border: 1.5px solid #0b0c0e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
