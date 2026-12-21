@@ -112,6 +112,27 @@ const LIGNY_HILLS: HillGaussian[] = [
   { x: 3420, y: 1180, rx: 440, ry: 260, h: 0.28 },
 ];
 
+const BORODINO_HILLS: HillGaussian[] = [
+  // Gorki Heights (Kutuzov HQ overlooking Kolocha)
+  { x: 2650, y: 520, rx: 650, ry: 240, h: 0.45, rot: -0.06 },
+  // Raevsky Redoubt Height (Central ridge - elevation 220)
+  { x: 2350, y: 1050, rx: 550, ry: 260, h: 0.52, rot: 0.04 },
+  // Semenovskoye ridge & Bagration Flèches
+  { x: 2180, y: 1480, rx: 520, ry: 230, h: 0.46, rot: -0.05 },
+  // Utitsa Mound (Tumulus commanding Old Smolensk Road)
+  { x: 2200, y: 2150, rx: 320, ry: 200, h: 0.48, rot: 0.02 },
+  // Shevardino knoll (western outpost)
+  { x: 950, y: 1520, rx: 360, ry: 220, h: 0.38, rot: 0.08 },
+  // Valuyevo heights (Napoleon's line & tent)
+  { x: 750, y: 1100, rx: 600, ry: 300, h: 0.4, rot: -0.04 },
+  // Kolocha River sunken valley
+  { x: 1900, y: 600, rx: 1200, ry: 150, h: -0.38, rot: -0.06 },
+  // Semenovsky (Kamionka) deep ravine
+  { x: 2140, y: 1280, rx: 440, ry: 120, h: -0.34, rot: -0.22 },
+  // Voina brook depression
+  { x: 1640, y: 460, rx: 380, ry: 110, h: -0.26, rot: 0.1 },
+];
+
 function evalHills(x: number, y: number, hills: HillGaussian[], seedOff: number): number {
   let h = 0.36;
   for (let i = 0; i < hills.length; i++) {
@@ -155,6 +176,7 @@ export function getElevation(
   }
   if (preset === 'quatre_bras') return evalHills(x, y, QUATRE_BRAS_HILLS, 4.1);
   if (preset === 'ligny') return evalHills(x, y, LIGNY_HILLS, 7.3);
+  if (preset === 'borodino') return evalHills(x, y, BORODINO_HILLS, 5.7);
   return evalHills(x, y, WATERLOO_HILLS, 1.7);
 }
 
@@ -237,10 +259,32 @@ export const LIGNY_PLACES: HistoricalPlace[] = [
   { name: 'to Charleroi', x: 1680, y: 2425, kind: 'road', italic: true },
 ];
 
+export const BORODINO_PLACES: HistoricalPlace[] = [
+  { name: 'BORODINO', x: 1720, y: 620, kind: 'major' },
+  { name: 'Gorki (Kutuzov HQ)', x: 2650, y: 520, kind: 'major' },
+  { name: 'Great Redoubt (Raevsky)', x: 2350, y: 1000, kind: 'major' },
+  { name: 'Bagration Flèches', x: 2050, y: 1360, kind: 'major' },
+  { name: 'Semenovskoye', x: 2420, y: 1460, kind: 'farm' },
+  { name: 'Utitsa Mound', x: 2200, y: 2100, kind: 'ridge', italic: true },
+  { name: 'Utitsa', x: 2380, y: 2210, kind: 'farm' },
+  { name: 'Shevardino Redoubt', x: 950, y: 1520, kind: 'farm' },
+  { name: 'Valuyevo (Napoleon HQ)', x: 740, y: 1060, kind: 'farm' },
+  { name: 'Kolocha River', x: 1480, y: 610, kind: 'road', italic: true, angle: -0.05 },
+  { name: 'Voina Brook', x: 1620, y: 460, kind: 'road', italic: true },
+  { name: 'Semenovsky Ravine', x: 2140, y: 1240, kind: 'ridge', italic: true, angle: -0.2 },
+  { name: 'Utitsa Forest', x: 1780, y: 1880, kind: 'wood', italic: true },
+  { name: 'New Smolensk Road', x: 1150, y: 640, kind: 'road', italic: true },
+  { name: 'Old Smolensk Road', x: 1250, y: 2210, kind: 'road', italic: true },
+  { name: 'to Mozhaysk & Moscow', x: 3740, y: 480, kind: 'road', italic: true },
+  { name: 'to Mozhaysk', x: 3720, y: 2180, kind: 'road', italic: true },
+  { name: 'to Smolensk', x: 260, y: 660, kind: 'road', italic: true },
+];
+
 export function getHistoricalPlaces(preset: MapPresetId): HistoricalPlace[] {
   if (preset === 'quatre_bras') return QUATRE_BRAS_PLACES;
   if (preset === 'ligny') return LIGNY_PLACES;
   if (preset === 'waterloo') return WATERLOO_PLACES;
+  if (preset === 'borodino') return BORODINO_PLACES;
   return [];
 }
 
@@ -282,10 +326,21 @@ const LIGNY_URBAN_ZONES: UrbanZone[] = [
   { id: 'tongrinne', name: 'Tongrinne', x: 2922, y: 1006, rx: 70, ry: 54, cover: 0.66 },
 ];
 
+const BORODINO_URBAN_ZONES: UrbanZone[] = [
+  { id: 'borodino-village', name: 'Borodino', x: 1710, y: 640, rx: 90, ry: 64, cover: 0.62 },
+  { id: 'gorki', name: 'Gorki', x: 2660, y: 540, rx: 80, ry: 58, cover: 0.6 },
+  { id: 'great-redoubt', name: 'Great Redoubt (Raevsky)', x: 2350, y: 1050, rx: 85, ry: 70, cover: 0.72 },
+  { id: 'fleches', name: 'Bagration Flèches', x: 2060, y: 1480, rx: 110, ry: 85, cover: 0.68 },
+  { id: 'semenovskoye', name: 'Semenovskoye', x: 2410, y: 1470, rx: 75, ry: 56, cover: 0.58 },
+  { id: 'utitsa', name: 'Utitsa', x: 2380, y: 2200, rx: 70, ry: 50, cover: 0.62 },
+  { id: 'shevardino', name: 'Shevardino', x: 950, y: 1520, rx: 65, ry: 50, cover: 0.65 },
+];
+
 export function getUrbanZones(preset: MapPresetId): UrbanZone[] {
   if (preset === 'quatre_bras') return QUATRE_BRAS_URBAN_ZONES;
   if (preset === 'ligny') return LIGNY_URBAN_ZONES;
   if (preset === 'waterloo') return WATERLOO_URBAN_ZONES;
+  if (preset === 'borodino') return BORODINO_URBAN_ZONES;
   return [];
 }
 
@@ -405,6 +460,78 @@ const LIGNY_WOODS: WoodPatch[] = [
   { pts: [[3180, 1420], [3580, 1380], [3680, 1680], [3420, 1820], [3160, 1720]], density: 0.95, seed: 1203, dark: true },
   { pts: [[250, 220], [780, 190], [820, 480], [540, 560], [210, 490]], density: 0.9, seed: 1204, dark: true },
   { pts: [[3220, 180], [3740, 160], [3820, 460], [3480, 560], [3200, 440]], density: 0.9, seed: 1205, dark: true },
+];
+
+const BORODINO_FIELDS: FieldPatch[] = [
+  // Rye and wheat fields between Kolocha and Raevsky redoubt
+  { pts: [[1620, 780], [2280, 760], [2240, 1020], [1600, 1040]], color: 'rgba(168, 152, 82, 0.32)', angle: 0.04, stripe: 16 },
+  { pts: [[2340, 740], [2920, 720], [2890, 980], [2320, 1000]], color: 'rgba(154, 142, 78, 0.28)', angle: -0.06, stripe: 16 },
+  // Between Raevsky redoubt and Semenovskoye
+  { pts: [[2220, 1140], [2780, 1120], [2750, 1420], [2190, 1440]], color: 'rgba(162, 146, 80, 0.3)', angle: 0.08, stripe: 15 },
+  // West of Semenovsky ravine toward Flèches
+  { pts: [[1440, 1260], [1980, 1240], [1960, 1580], [1420, 1600]], color: 'rgba(150, 138, 76, 0.28)', angle: -0.05, stripe: 16 },
+  // South towards Utitsa
+  { pts: [[2180, 1660], [2780, 1640], [2760, 2020], [2160, 2040]], color: 'rgba(156, 142, 78, 0.26)', angle: 0.02, stripe: 16 },
+  // Gorki northern agricultural flats
+  { pts: [[2440, 280], [3180, 260], [3150, 520], [2420, 540]], color: 'rgba(152, 140, 80, 0.24)', angle: -0.08, stripe: 17 },
+  // Shevardino open plateau
+  { pts: [[680, 1380], [1180, 1360], [1160, 1720], [660, 1740]], color: 'rgba(146, 134, 76, 0.26)', angle: 0.06, stripe: 16 },
+];
+
+const BORODINO_WOODS: WoodPatch[] = [
+  // Utitsa Forest (dense Russian birch and pine forest)
+  {
+    pts: [
+      [1420, 1680], [1880, 1640], [2120, 1780], [2160, 2040], [1980, 2190],
+      [1620, 2180], [1380, 2040], [1340, 1840],
+    ],
+    density: 1.15,
+    seed: 18121,
+    dark: true,
+  },
+  // Northern Kolocha pine woods beyond Borodino
+  {
+    pts: [
+      [1180, 160], [1740, 140], [1820, 420], [1540, 460], [1220, 390],
+    ],
+    density: 0.95,
+    seed: 18122,
+    dark: true,
+  },
+  // Gorki eastern woods
+  {
+    pts: [
+      [3120, 380], [3680, 340], [3740, 680], [3320, 760], [3080, 620],
+    ],
+    density: 0.9,
+    seed: 18123,
+    dark: true,
+  },
+  // Shevardino / Doronino copse
+  {
+    pts: [
+      [580, 1740], [940, 1720], [980, 1980], [620, 2020],
+    ],
+    density: 0.9,
+    seed: 18124,
+  },
+  // Semenovsky brook willow fringe
+  {
+    pts: [
+      [2040, 1180], [2140, 1160], [2180, 1380], [2060, 1390],
+    ],
+    density: 0.85,
+    seed: 18125,
+  },
+  // Woods south of Utitsa along Old Smolensk Road
+  {
+    pts: [
+      [2180, 2260], [2780, 2240], [2840, 2460], [2220, 2480],
+    ],
+    density: 0.95,
+    seed: 18126,
+    dark: true,
+  },
 ];
 
 function traceSmoothPolygon(
@@ -761,63 +888,119 @@ function drawRoad(
   ctx.restore();
 }
 
-function drawWaterlooBuildings(ctx: CanvasRenderingContext2D): void {
-  // Hougoumont chateau complex, walled garden, courtyard, chapel & great orchard
-  drawVillageGround(ctx, 706 * S, 770 * S, 76 * S, 56 * S, 0.04);
-  drawOrchard(ctx, 768 * S, 742 * S, 70 * S, 56 * S);
-  drawOrchard(ctx, 646 * S, 742 * S, 26 * S, 52 * S);
+function drawWaterlooBuildings(ctx: CanvasRenderingContext2D, bCtx?: CanvasRenderingContext2D): void {
+  const drawB = (x: number, y: number, w: number, h: number, a = 0, col = '#9b4a34') => {
+    drawBuildingRect(ctx, x, y, w, h, a, col);
+    if (bCtx) drawBuildingRect(bCtx, x, y, w, h, a, col);
+  };
+  const drawW = (x1: number, y1: number, x2: number, y2: number) => {
+    drawStoneWall(ctx, x1, y1, x2, y2);
+    if (bCtx) drawStoneWall(bCtx, x1, y1, x2, y2);
+  };
+  const drawC = (x: number, y: number, sc = 1, a = 0) => {
+    drawChurch(ctx, x, y, sc, a);
+    if (bCtx) drawChurch(bCtx, x, y, sc, a);
+  };
+
+  // Expanded Château d'Hougoumont fortress complex
+  // Grand formal walled garden, gardener's cottage, north gatehouse, chateau, chapel, cow barn, hollow orchard
+  drawVillageGround(ctx, 708 * S, 768 * S, 88 * S, 68 * S, 0.04);
+  drawOrchard(ctx, 768 * S, 736 * S, 78 * S, 62 * S);
+  drawOrchard(ctx, 642 * S, 738 * S, 32 * S, 58 * S);
+
+  // High brick garden wall & formal parterre
   ctx.save();
   ctx.fillStyle = '#738252';
-  ctx.fillRect(720 * S, 748 * S, 46 * S, 48 * S);
+  ctx.fillRect(720 * S, 742 * S, 54 * S, 54 * S);
   ctx.strokeStyle = '#c8beaa';
-  ctx.lineWidth = 3.2;
-  ctx.strokeRect(720 * S, 748 * S, 46 * S, 48 * S);
+  ctx.lineWidth = 3.6;
+  ctx.strokeRect(720 * S, 742 * S, 54 * S, 54 * S);
+  // Interior courtyard flagstones
   ctx.fillStyle = '#b9ae95';
-  ctx.fillRect(674 * S, 748 * S, 46 * S, 48 * S);
+  ctx.fillRect(668 * S, 742 * S, 52 * S, 54 * S);
   ctx.strokeStyle = '#403429';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(674 * S, 748 * S, 46 * S, 48 * S);
+  ctx.lineWidth = 3.2;
+  ctx.strokeRect(668 * S, 742 * S, 52 * S, 54 * S);
   ctx.restore();
-  drawBuildingRect(ctx, 697 * S, 753 * S, 42 * S, 9 * S, 0, '#9e4730');
-  drawBuildingRect(ctx, 680 * S, 774 * S, 10 * S, 38 * S, 0, '#8d3f2a');
-  drawBuildingRect(ctx, 714 * S, 772 * S, 11 * S, 34 * S, 0, '#a64d36');
-  drawBuildingRect(ctx, 697 * S, 791 * S, 24 * S, 9 * S, 0, '#8d3f2a');
-  drawBuildingRect(ctx, 696 * S, 771 * S, 10 * S, 8 * S, 0, '#c6bba5');
-  drawStoneWall(ctx, 722 * S, 772 * S, 764 * S, 772 * S);
-  drawStoneWall(ctx, 743 * S, 750 * S, 743 * S, 794 * S);
 
-  // La Haye Sainte fortified farmstead & orchard
-  drawVillageGround(ctx, 1112 * S, 688 * S, 44 * S, 38 * S);
-  drawOrchard(ctx, 1094 * S, 704 * S, 36 * S, 24 * S);
+  // If building layer is active, replicate courtyards & walls onto bCtx
+  if (bCtx) {
+    bCtx.save();
+    bCtx.strokeStyle = '#c8beaa';
+    bCtx.lineWidth = 3.6;
+    bCtx.strokeRect(720 * S, 742 * S, 54 * S, 54 * S);
+    bCtx.strokeStyle = '#403429';
+    bCtx.lineWidth = 3.2;
+    bCtx.strokeRect(668 * S, 742 * S, 52 * S, 54 * S);
+    bCtx.restore();
+  }
+
+  // Château Main House (grand manor with slate roof)
+  drawB(694 * S, 750 * S, 48 * S, 11 * S, 0, '#4a5768');
+  // North Gatehouse (scene of the famous shut gate)
+  drawB(694 * S, 738 * S, 18 * S, 8 * S, 0, '#9e4730');
+  // Chapel & Gardener's Cottage
+  drawB(694 * S, 768 * S, 14 * S, 10 * S, 0, '#c4b9a2');
+  // West Great Barn
+  drawB(672 * S, 770 * S, 11 * S, 44 * S, 0, '#8e3f2a');
+  // East Cow Shed & Stables
+  drawB(718 * S, 768 * S, 12 * S, 40 * S, 0, '#a64d36');
+  // South Farm Gate & Outbuilding facing the wood
+  drawB(694 * S, 794 * S, 30 * S, 10 * S, 0, '#8d3f2a');
+  // Gardener's Cottage in Walled Garden
+  drawB(762 * S, 748 * S, 12 * S, 10 * S, 0, '#9b4630');
+
+  // Brick garden interior dividing walls & walkways
+  drawW(720 * S, 768 * S, 774 * S, 768 * S);
+  drawW(746 * S, 742 * S, 746 * S, 796 * S);
+  drawW(670 * S, 796 * S, 720 * S, 796 * S);
+
+  // La Haye Sainte fortified farmstead & sandpit
+  drawVillageGround(ctx, 1112 * S, 688 * S, 48 * S, 42 * S);
+  drawOrchard(ctx, 1092 * S, 708 * S, 40 * S, 28 * S);
+
   ctx.save();
   ctx.fillStyle = '#c0b49c';
-  ctx.fillRect(1096 * S, 672 * S, 32 * S, 30 * S);
+  ctx.fillRect(1094 * S, 668 * S, 36 * S, 36 * S);
   ctx.strokeStyle = '#3b3026';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1096 * S, 672 * S, 32 * S, 30 * S);
+  ctx.lineWidth = 3.2;
+  ctx.strokeRect(1094 * S, 668 * S, 36 * S, 36 * S);
   ctx.restore();
-  drawBuildingRect(ctx, 1112 * S, 676 * S, 28 * S, 7 * S, 0, '#a14831');
-  drawBuildingRect(ctx, 1100 * S, 688 * S, 7 * S, 22 * S, 0, '#8e3f2b');
-  drawBuildingRect(ctx, 1124 * S, 687 * S, 7 * S, 20 * S, 0, '#9d4630');
-  drawBuildingRect(ctx, 1112 * S, 698 * S, 20 * S, 6 * S, 0, '#93412d');
 
-  // Sandpit
+  if (bCtx) {
+    bCtx.save();
+    bCtx.strokeStyle = '#3b3026';
+    bCtx.lineWidth = 3.2;
+    bCtx.strokeRect(1094 * S, 668 * S, 36 * S, 36 * S);
+    bCtx.restore();
+  }
+
+  // Main dwelling house with brick facade
+  drawB(1112 * S, 672 * S, 32 * S, 8 * S, 0, '#a14831');
+  // West Great Barn (loopholed for riflemen)
+  drawB(1097 * S, 686 * S, 8 * S, 28 * S, 0, '#8e3f2b');
+  // East Stables & Pigsties facing the Charleroi highway
+  drawB(1127 * S, 686 * S, 8 * S, 26 * S, 0, '#9d4630');
+  // South Gate & courtyard wall
+  drawB(1112 * S, 701 * S, 24 * S, 7 * S, 0, '#93412d');
+
+  // Sandpit and earthen knoll opposite La Haye Sainte (95th Rifles post)
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(1172 * S, 668 * S, 16 * S, 11 * S, 0.2, 0, Math.PI * 2);
-  ctx.fillStyle = '#b69f6f';
+  ctx.ellipse(1174 * S, 668 * S, 20 * S, 13 * S, 0.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#b89f6d';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(72, 58, 34, 0.65)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(68, 52, 28, 0.75)';
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.restore();
 
   // La Belle Alliance inn & outbuildings
   drawVillageGround(ctx, 1196 * S, 1038 * S, 34 * S, 24 * S);
-  drawBuildingRect(ctx, 1200 * S, 1030 * S, 18 * S, 10 * S, 0.04, '#a64e36');
-  drawBuildingRect(ctx, 1203 * S, 1044 * S, 14 * S, 9 * S, 0.04, '#8c3f2b');
-  drawBuildingRect(ctx, 1179 * S, 1037 * S, 11 * S, 8 * S, 0.04, '#9a4630');
-  drawBuildingRect(ctx, 1218 * S, 1038 * S, 10 * S, 7 * S, 0.04, '#a24a32');
+  drawB(1200 * S, 1030 * S, 18 * S, 10 * S, 0.04, '#a64e36');
+  drawB(1203 * S, 1044 * S, 14 * S, 9 * S, 0.04, '#8c3f2b');
+  drawB(1179 * S, 1037 * S, 11 * S, 8 * S, 0.04, '#9a4630');
+  drawB(1218 * S, 1038 * S, 10 * S, 7 * S, 0.04, '#a24a32');
 
   // Papelotte, La Haye, Smohain & Frischermont eastern farm belt
   drawVillageGround(ctx, 1598 * S, 704 * S, 36 * S, 26 * S);

@@ -254,7 +254,9 @@ export interface Keyframe {
   camera?: { x: number; y: number; zoom: number };
 }
 
-export type BattleScenarioId = 'waterloo' | 'quatre_bras' | 'ligny';
+export type CampaignId = 'hundred_days' | 'russia_1812';
+
+export type BattleScenarioId = 'waterloo' | 'quatre_bras' | 'ligny' | 'borodino';
 export type MapPresetId = BattleScenarioId | 'plains' | 'briefing';
 
 export interface MapLayers {
@@ -285,7 +287,7 @@ export interface BattleScene {
   keyframes: Keyframe[];
 }
 
-export type ScreenView = 'menu' | 'map-select' | 'game';
+export type ScreenView = 'menu' | 'campaign-select' | 'map-select' | 'game';
 
 export type AppMode = 'simulate' | 'chronicle' | 'oob';
 
